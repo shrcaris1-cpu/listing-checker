@@ -1,0 +1,16 @@
+row,column,error_type
+5,dbp,out_of_range
+10,heart_rate,missing_value
+16,heart_rate,out_of_range
+66,dbp,dbp_ge_sbp
+70,sbp,missing_value
+77,visit_date,dates_not_ascending
+99,weight_kg,missing_value
+107,dbp,dbp_ge_sbp
+114,visit_date,future_date
+129,weight_kg,out_of_range
+146,sbp,out_of_range
+152,temp_c,out_of_range
+167,temp_c,missing_value
+185,visit_date,visit_before_consent
+200,subject_id+visit,duplicate_visit
