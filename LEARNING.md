@@ -69,7 +69,7 @@ This project avoids that:
   and run Python code locally.
 - **stlite** is Streamlit rebuilt on top of Pyodide. `site/app/index.html` calls `mount({...})` and gives it our files;
   Streamlit then runs inside the visitor's browser, in a background thread (a Web Worker). Same `app.py`, no server.
-Consequences: the first visit is slow (it downloads Python, about 10-30 s); your file is read by code running on *your*
+Consequences: starting is slow (it downloads and boots Python; about 40 s measured on a modest laptop); your file is read by code running on *your*
 machine, so it is never uploaded; and some things differ from a normal server (for example `sys.platform == "emscripten"`
 is how `app.py` knows it is running in the browser and shows the matching banner).
 Pin the stlite version (`@1.13.0`) so a new release cannot silently change behaviour.

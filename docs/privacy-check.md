@@ -5,7 +5,7 @@ Claim under test: **an uploaded CSV never leaves the user's device.**
 ## Method
 - Page tested: `/app/` (the stlite app), served as static files from `site/` on `http://localhost:8600` (2026-12-02).
   The same files will be re-tested on the live URL after deployment (see the end of this file).
-- Browser: Chromium 158.0.8127.88, driven by Playwright. (Not the system Google Chrome; I did not confirm it ran headless.)
+- Browser: Chromium 158.0.8127.88, driven by Playwright. (Headless: the user agent reported `HeadlessChrome/158` in the live re-test below, with the same browser setup.)
 - A Playwright listener on the **browser context** recorded every request, including those made by the Web Worker
   that runs Python. This was confirmed to work: the 116 requests during load include the worker's downloads
   from pypi.org and files.pythonhosted.org.
@@ -58,5 +58,21 @@ It appears in the console as "Download Button fetch error". Clicking "Download f
 Serve `site/` (`python3 -m http.server 8600 --directory site`), then run the same listener against `/app/`: record
 `context.on('request')`, upload a file with `setInputFiles`, and list requests that happen afterwards.
 
-## Live-site re-test
-Pending: to be run against https://listing-checker.pages.dev/app/ once Cloudflare Pages is connected.
+## Live-site re-test (2026-12-02): https://listing-checker.pages.dev/app/
+
+Same method, in a fresh browser context (empty cache), headless Chromium 158.0.8127.88. The positive-control POST was
+intercepted by Playwright, so it was recorded but never sent.
+
+| Check | Result |
+|---|---|
+| Requests after uploading `demo_vitals.csv` | **0** |
+| Requests after uploading `canary.csv` | **0** |
+| Rows, subjects, findings (demo / after each upload) | 201, 40, 15 every time |
+| Marker visible in the app after upload | yes |
+| Requests containing the marker (excluding the control) | **0** |
+| Positive control | caught: `POST body=14 canary=true` |
+| Load requests that were not a plain GET, or had a body | **0** of 116 |
+| Load requests by host | cdn.jsdelivr.net 103, listing-checker.pages.dev 5, files.pythonhosted.org 4, pypi.org 2, stlite.invalid 1, in-browser 1 |
+
+Start-up time to the demo findings: **41.4 s** (empty cache), 44.5 s on reload in the same context.
+One run each, on a 4 GB laptop.

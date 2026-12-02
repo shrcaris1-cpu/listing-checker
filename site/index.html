@@ -71,7 +71,7 @@ footer { margin-top:4rem; border-top:1px solid var(--line); padding:1.5rem 0 3re
 <h1>Free CSV data listing checker that runs in your browser</h1>
 <p class="lead">Drop in a CSV of clinical-style listing data (vitals by subject and visit) and get a list of the data issues: missing values, out-of-range vitals, duplicate visits and date errors. Each finding gives the CSV line number, so you can find it in Excel.</p>
 <a class="btn" href="/app/">Open the checker</a>
-<p class="note">Free, no account. Use synthetic or de-identified data only. The first load takes 10&ndash;30 seconds.</p>
+<p class="note">Free, no account. Use synthetic or de-identified data only. The app can take 40 seconds or more to start.</p>
 
 <h2>What it checks</h2>
 <table>
@@ -111,7 +111,7 @@ footer { margin-top:4rem; border-top:1px solid var(--line); padding:1.5rem 0 3re
 <h2>FAQ</h2>
 <details><summary>Is my CSV uploaded anywhere?</summary><p>No. The file is processed in your browser and never sent to a server. See the privacy section above for how we tested it.</p></details>
 <details><summary>Can I use real patient data?</summary><p>No. Use synthetic or de-identified data only. This is a free tool, not validated or certified software, and it does not replace your organisation&rsquo;s data-handling rules.</p></details>
-<details><summary>Why does it take a while to open?</summary><p>The Python engine and data libraries are downloaded to your browser the first time, about 10&ndash;30 seconds depending on your connection. Later visits are usually faster because the browser keeps some of it.</p></details>
+<details><summary>Why does it take a while to open?</summary><p>A Python engine and data libraries have to be downloaded and started inside your browser. In our test this took about 40 seconds on a modest laptop; it depends on your computer and connection.</p></details>
 <details><summary>Does it work offline?</summary><p>Not on the first visit, because the engine has to be downloaded. There is also a version you can run on your own computer; see the README on GitHub.</p></details>
 <details><summary>Can I change the limits for blood pressure, heart rate and so on?</summary><p>Not in the online version, which uses the standard limits (for example systolic 70&ndash;200, heart rate 40&ndash;150). If you run it on your own computer you can edit <code>checks_config.yaml</code>.</p></details>
 <details><summary>Is it free? Can I see the code?</summary><p>Yes to both. It is open source under the MIT licence: <a href="https://github.com/uragor000-droid/listing-checker">github.com/uragor000-droid/listing-checker</a>.</p></details>
