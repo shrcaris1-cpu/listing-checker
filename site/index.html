@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Free CSV Data Listing Checker: Runs in Your Browser</title>
+<meta name="description" content="Free CSV data listing checker: find missing values, out-of-range vitals, duplicates and date errors in your browser. Your file is never uploaded.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%230369a1%27/%3E%3Cpath d=%27M4 8.5l3 3 5-6%27 stroke=%27white%27 stroke-width=%271.8%27 fill=%27none%27/%3E%3C/svg%3E">
+<link rel="canonical" href="https://listing-checker.pages.dev/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Data Listing Checker">
+<meta property="og:title" content="Free CSV Data Listing Checker: Runs in Your Browser">
+<meta property="og:description" content="Find missing values, out-of-range vitals, duplicates and date errors in a CSV. Runs in your browser; your file is never uploaded.">
+<meta property="og:url" content="https://listing-checker.pages.dev/">
+<meta property="og:image" content="https://listing-checker.pages.dev/img/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Data Listing Checker showing 201 rows, 40 subjects and 15 findings.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Free CSV Data Listing Checker: Runs in Your Browser">
+<meta name="twitter:description" content="Find missing values, out-of-range vitals, duplicates and date errors in a CSV. Your file is never uploaded.">
+<meta name="twitter:image" content="https://listing-checker.pages.dev/img/og-image.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Data Listing Checker",
+  "url": "https://listing-checker.pages.dev/",
+  "description": "Checks a CSV of clinical-style listing data for missing values, out-of-range vitals, duplicate visits and date errors. Runs entirely in the browser.",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "Any (web browser)",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "license": "https://opensource.org/license/mit",
+  "author": { "@type": "Person", "name": "Caris Antony K E" }
+}
+</script>
+<style>
+:root { --bg:#fff; --fg:#1e293b; --muted:#475569; --accent:#0369a1; --accent-fg:#fff; --card:#f1f5f9; --line:#cbd5e1; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0f172a; --fg:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --accent-fg:#0f172a; --card:#1e293b; --line:#334155; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:1.0625rem/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+.wrap { max-width:46rem; margin:0 auto; padding:0 1.25rem; }
+header { border-bottom:1px solid var(--line); }
+header .wrap { display:flex; justify-content:space-between; align-items:center; padding-top:.9rem; padding-bottom:.9rem; }
+header strong { font-size:1.05rem; }
+a { color:var(--accent); }
+h1 { font-size:2.4rem; line-height:1.15; margin:3rem 0 1rem; }
+h2 { font-size:1.55rem; margin:3rem 0 .75rem; }
+.lead { font-size:1.2rem; color:var(--muted); }
+.btn { display:inline-block; background:var(--accent); color:var(--accent-fg); font-weight:700; font-size:1.2rem; padding:.9rem 2rem; border-radius:.6rem; text-decoration:none; margin:1.25rem 0 .5rem; }
+.btn:hover, .btn:focus-visible { filter:brightness(1.1); outline:3px solid var(--fg); outline-offset:3px; }
+.note { color:var(--muted); font-size:.95rem; margin:0; }
+table { width:100%; border-collapse:collapse; font-size:.98rem; }
+th, td { text-align:left; padding:.55rem .6rem; border-bottom:1px solid var(--line); vertical-align:top; }
+code { background:var(--card); padding:.1rem .35rem; border-radius:.3rem; font-size:.92em; }
+img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:.5rem; }
+.privacy { background:var(--card); border-left:4px solid var(--accent); padding:.25rem 1.25rem 1rem; border-radius:.4rem; }
+details { border-bottom:1px solid var(--line); padding:.8rem 0; }
+summary { cursor:pointer; font-weight:600; }
+details p { margin:.6rem 0 0; color:var(--muted); }
+footer { margin-top:4rem; border-top:1px solid var(--line); padding:1.5rem 0 3rem; color:var(--muted); font-size:.95rem; }
+@media (max-width:30rem) { h1 { font-size:1.9rem; } }
+</style>
+</head>
+<body>
+<header><div class="wrap"><strong>Data Listing Checker</strong><a href="https://github.com/uragor000-droid/listing-checker">Source on GitHub</a></div></header>
+<main class="wrap">
+
+<h1>Free CSV data listing checker that runs in your browser</h1>
+<p class="lead">Drop in a CSV of clinical-style listing data (vitals by subject and visit) and get a list of the data issues: missing values, out-of-range vitals, duplicate visits and date errors. Each finding gives the CSV line number, so you can find it in Excel.</p>
+<a class="btn" href="/app/">Open the checker</a>
+<p class="note">Free, no account. Use synthetic or de-identified data only. The first load takes 10&ndash;30 seconds.</p>
+
+<h2>What it checks</h2>
+<table>
+<thead><tr><th>Check</th><th>What it flags</th></tr></thead>
+<tbody>
+<tr><td>Missing values</td><td>Any blank cell</td></tr>
+<tr><td>Invalid values</td><td>A date or number that cannot be read</td></tr>
+<tr><td>Out-of-range vitals</td><td>Systolic and diastolic blood pressure, heart rate, temperature and weight outside plausible limits</td></tr>
+<tr><td>Duplicate visits</td><td>The same subject and visit appearing more than once</td></tr>
+<tr><td>Visit before consent</td><td>A visit dated earlier than the subject&rsquo;s consent date</td></tr>
+<tr><td>Dates out of order</td><td>A visit dated earlier than the subject&rsquo;s previous visit</td></tr>
+<tr><td>Future dates</td><td>Visit or consent dates after today</td></tr>
+<tr><td>Diastolic &ge; systolic</td><td>Blood pressure values that cannot both be right</td></tr>
+</tbody>
+</table>
+<p>You can filter the findings by check and site, look at one subject&rsquo;s visits with the flagged cells highlighted, and download the findings as a CSV.</p>
+
+<h2>See it working</h2>
+<p><img src="/img/screenshot.webp" width="1280" height="1000" alt="Data Listing Checker with demo data: 201 rows, 40 subjects, 15 findings, and a table of findings by check." loading="lazy"></p>
+<p class="note">The built-in demo data is synthetic, with 15 deliberately planted errors. The checker finds all 15.</p>
+
+<h2>Privacy: your file stays on your device</h2>
+<div class="privacy">
+<p>The checker is a Python program that runs <strong>inside your browser</strong> (using WebAssembly). There is no server that receives your file, and nothing is uploaded. When you choose a file, it is read by the page on your own computer.</p>
+<p>The page does download the tools it needs (the Python engine and libraries) from public software servers when it loads. That is code coming <em>to</em> you; none of your data goes <em>out</em>. We tested this: after uploading a file, the browser made no network requests at all. <a href="https://github.com/uragor000-droid/listing-checker/blob/main/docs/privacy-check.md">Read the test and its evidence</a>.</p>
+<p>Even so, only use <strong>synthetic or de-identified data</strong>. Running in the browser does not make real patient data safe to use here.</p>
+</div>
+
+<h2>How to use it</h2>
+<ol>
+<li>Click <a href="/app/">Open the checker</a> and wait for it to load.</li>
+<li>Tick &ldquo;Use demo data&rdquo; to try it, or upload your own CSV in the sidebar.</li>
+<li>Read the findings, filter them, and download the list.</li>
+</ol>
+<p>Your CSV needs these columns: <code>subject_id</code>, <code>site</code>, <code>visit</code>, <code>visit_date</code>, <code>consent_date</code>, <code>sbp</code>, <code>dbp</code>, <code>heart_rate</code>, <code>temp_c</code>, <code>weight_kg</code>. Dates as <code>YYYY-MM-DD</code>, visits like <code>V1</code>, <code>V2</code>.</p>
+
+<h2>FAQ</h2>
+<details><summary>Is my CSV uploaded anywhere?</summary><p>No. The file is processed in your browser and never sent to a server. See the privacy section above for how we tested it.</p></details>
+<details><summary>Can I use real patient data?</summary><p>No. Use synthetic or de-identified data only. This is a free tool, not validated or certified software, and it does not replace your organisation&rsquo;s data-handling rules.</p></details>
+<details><summary>Why does it take a while to open?</summary><p>The Python engine and data libraries are downloaded to your browser the first time, about 10&ndash;30 seconds depending on your connection. Later visits are usually faster because the browser keeps some of it.</p></details>
+<details><summary>Does it work offline?</summary><p>Not on the first visit, because the engine has to be downloaded. There is also a version you can run on your own computer; see the README on GitHub.</p></details>
+<details><summary>Can I change the limits for blood pressure, heart rate and so on?</summary><p>Not in the online version, which uses the standard limits (for example systolic 70&ndash;200, heart rate 40&ndash;150). If you run it on your own computer you can edit <code>checks_config.yaml</code>.</p></details>
+<details><summary>Is it free? Can I see the code?</summary><p>Yes to both. It is open source under the MIT licence: <a href="https://github.com/uragor000-droid/listing-checker">github.com/uragor000-droid/listing-checker</a>.</p></details>
+
+</main>
+<footer><div class="wrap">&copy; 2026 Caris Antony K E &middot; MIT licence &middot; <a href="https://github.com/uragor000-droid/listing-checker">Source</a> &middot; <a href="/app/">Open the checker</a></div></footer>
+</body>
+</html>

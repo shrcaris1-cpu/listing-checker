@@ -1,11 +1,18 @@
 # Data Listing Checker
 
-A local web app: upload a CSV of clinical-style listing data (vitals) and it flags data issues.
+Upload a CSV of clinical-style listing data (vitals) and it flags data issues.
 
-**Synthetic or de-identified data only. Runs on localhost; nothing is sent anywhere**
-(Streamlit usage statistics are switched off in `.streamlit/config.toml`).
+**Live (runs in your browser): https://listing-checker.pages.dev/**
 
-## Setup
+## Privacy
+
+- Online, the app runs **entirely in your browser** (Streamlit compiled to WebAssembly with [stlite](https://github.com/whitphx/stlite)). There is no server and no upload.
+- The page downloads Python tooling from public CDNs (jsDelivr, PyPI) when it loads. That is code coming to you, not your data going out.
+- Tested: after uploading a file the browser made **zero** network requests. Method and evidence: [docs/privacy-check.md](docs/privacy-check.md).
+- **Synthetic or de-identified data only.** Running in a browser does not make real patient data safe to use here.
+- Running locally, nothing is sent anywhere either (Streamlit usage statistics are switched off in `.streamlit/config.toml`).
+
+## Run locally
 
 ```bash
 cd ~/listing-checker
@@ -45,6 +52,18 @@ python make_data.py      # regenerates data/demo_vitals.csv and data/injected_er
 python -m pytest -q      # every injected error must be found; no flags on clean rows
 ```
 
+## Website (static, hosted on Cloudflare Pages)
+
+`site/` is the whole website: `index.html` (landing page), `app/` (the stlite app) and the SEO files.
+`site/app/` holds copies of `app.py`, `checks.py`, `checks_config.yaml` and the demo CSV, made by a script, never by hand:
+
+```bash
+python build_site.py     # run after changing any of those files; a test fails if the copies are stale
+python3 -m http.server 8600 --directory site    # preview at http://localhost:8600
+```
+
+Cloudflare Pages settings: production branch `main`, no build command, output directory `site`.
+
 ## Screenshot
 
-TODO: add a screenshot of the app.
+![Data Listing Checker](site/img/screenshot.webp)

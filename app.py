@@ -1,4 +1,5 @@
 """Data Listing Checker: upload a vitals CSV, see data issues. Runs locally; nothing is sent anywhere."""
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -10,7 +11,10 @@ DEMO = Path(__file__).parent / "data" / "demo_vitals.csv"
 
 st.set_page_config(page_title="Data Listing Checker", layout="wide")
 st.title("Data Listing Checker")
-st.warning("Synthetic or de-identified data only. Runs locally.")
+if sys.platform == "emscripten":  # running in the browser via stlite/Pyodide
+    st.warning("Runs in your browser. Your file is never uploaded. Use synthetic or de-identified data only.")
+else:
+    st.warning("Synthetic or de-identified data only. Runs locally.")
 
 with st.sidebar:
     upload = st.file_uploader("Upload a CSV", type="csv")
@@ -55,7 +59,7 @@ if pick_check:
     shown = shown[shown["check"].isin(pick_check)]
 if pick_site:
     shown = shown[shown["site"].isin(pick_site)]
-st.dataframe(shown, hide_index=True, use_container_width=True)
+st.dataframe(shown, hide_index=True, width="stretch")
 st.download_button("Download findings (CSV)", findings.to_csv(index=False), "findings.csv", "text/csv")
 
 st.subheader("Per-subject view")
@@ -72,5 +76,5 @@ def highlight(frame):
     return css
 
 
-st.dataframe(rows.style.apply(highlight, axis=None), use_container_width=True)
+st.dataframe(rows.style.apply(highlight, axis=None), width="stretch")
 st.caption(f"{len(flags)} flagged cell(s) for {subject}; highlighted in red.")

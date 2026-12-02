@@ -59,3 +59,36 @@ unreadable dates/numbers are flagged.
 A limit of this approach: the tests only prove the checks find the errors *we thought of and planted*.
 They say nothing about real-world mistakes nobody imagined. And `tests/test_app.py` only proves the page loads and
 doesn't crash; it does not check how it looks.
+
+## 8. Putting it online without a server (WebAssembly, Pyodide, stlite)
+Normally a Streamlit app needs a computer running Python all the time (a server), and every uploaded file travels to it.
+This project avoids that:
+- **WebAssembly (Wasm)** is a compact code format that browsers can run at near-native speed, safely sandboxed. It lets
+  languages other than JavaScript run inside a web page.
+- **Pyodide** is the real Python interpreter, plus libraries such as pandas, compiled to WebAssembly. A page can download it
+  and run Python code locally.
+- **stlite** is Streamlit rebuilt on top of Pyodide. `site/app/index.html` calls `mount({...})` and gives it our files;
+  Streamlit then runs inside the visitor's browser, in a background thread (a Web Worker). Same `app.py`, no server.
+Consequences: the first visit is slow (it downloads Python, about 10-30 s); your file is read by code running on *your*
+machine, so it is never uploaded; and some things differ from a normal server (for example `sys.platform == "emscripten"`
+is how `app.py` knows it is running in the browser and shows the matching banner).
+Pin the stlite version (`@1.13.0`) so a new release cannot silently change behaviour.
+
+## 9. Static hosting
+A **static site** is just files (HTML, CSS, images, Python source). Cloudflare Pages serves a folder of them from servers around the world:
+no code of ours runs there, which is cheap, fast and has very little to attack. The folder is `site/`.
+Because there is no build step, `site/app/` must already contain the app files, so `build_site.py` copies them from the
+originals. One codebase, one command, and `tests/test_site.py` fails if a copy is out of date.
+
+## 10. Why there is a landing page for SEO
+`/app/` is a blank loading screen until JavaScript and Python have started. A search engine sees almost nothing there.
+`site/index.html` is plain HTML that works with no JavaScript: a title, a description, headings, the list of checks, an FAQ, and
+`schema.org` structured data that says "this is a free software application". That is what people find in search, and its big button
+leads to the app. The `<title>`, `meta description`, canonical URL and Open Graph image control how it appears in results and when shared.
+`sitemap.xml` lists the pages; `robots.txt` points crawlers to it. The app page is marked `noindex` because it has no content to index.
+
+## 11. Testing a privacy claim
+"Your file is never uploaded" is easy to write and hard to trust. `docs/privacy-check.md` shows how to test it: record every network request
+the browser makes, upload a file, and look at what happens next. Two tricks make it convincing: a **marker** string inside the file you can
+search for in every request, and a **positive control**, deliberately sending the marker to prove the recorder would have caught it.
+Limits: this proves one run, in one browser, for this version. Re-test after upgrading stlite.

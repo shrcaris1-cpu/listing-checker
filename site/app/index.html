@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Listing Checker (runs in your browser)</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/stlite.css">
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; }
+  #loading { max-width: 36rem; margin: 20vh auto; padding: 0 1rem; text-align: center; color: #555; }
+  @media (prefers-color-scheme: dark) { body { background: #0e1117; } #loading { color: #aaa; } }
+</style>
+</head>
+<body>
+<div id="root"><div id="loading"><h1>Loading the checker&hellip;</h1>
+<p>The first visit downloads the Python engine (about 10&ndash;20 seconds). It runs entirely in your browser; your file is never uploaded.</p>
+<noscript><p>This tool needs JavaScript. <a href="../">Back to the overview</a>.</p></noscript></div></div>
+<script type="module">
+  import { mount } from "https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/stlite.js";
+  mount({
+    entrypoint: "app.py",
+    requirements: ["pandas", "pyyaml", "jinja2"],
+    files: {
+      "app.py": { url: "./app.py" },
+      "checks.py": { url: "./checks.py" },
+      "checks_config.yaml": { url: "./checks_config.yaml" },
+      "data/demo_vitals.csv": { url: "./data/demo_vitals.csv" },
+    },
+    streamlitConfig: { "client.toolbarMode": "minimal", "browser.gatherUsageStats": false },
+  }, document.getElementById("root"));
+</script>
+</body>
+</html>
