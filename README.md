@@ -8,7 +8,8 @@ Profile and check any clinical-style CSV, **wide** (one column per measurement) 
 
 - Online, the app runs **entirely in your browser** (Streamlit compiled to WebAssembly with [stlite](https://github.com/whitphx/stlite)). There is no server and no upload.
 - The page downloads Python tooling from public CDNs (jsDelivr, PyPI) when it loads. That is code coming to you, not your data going out.
-- Tested: after uploading a file the browser made **zero** network requests. Method and evidence: [docs/privacy-check.md](docs/privacy-check.md).
+- Tested: after uploading a file **nothing is sent to any server**. The only attempts are to `stlite.invalid`, a name that cannot
+  resolve (used internally by the download buttons). Method and evidence: [docs/privacy-check.md](docs/privacy-check.md).
 - **Synthetic or de-identified data only.** Running in a browser does not make real patient data safe to use here.
 - Running locally, nothing is sent anywhere either (Streamlit usage statistics are switched off in `.streamlit/config.toml`).
 

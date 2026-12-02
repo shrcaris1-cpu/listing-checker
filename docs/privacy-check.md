@@ -76,3 +76,30 @@ intercepted by Playwright, so it was recorded but never sent.
 
 Start-up time to the demo findings: **41.4 s** (empty cache), 44.5 s on reload in the same context.
 One run each, on a 4 GB laptop.
+
+## Re-test after WP-DLC3 (2026-12-03), live site, headless Chromium 158
+
+Fresh browser context, **all 9 breakdowns ticked**. Steps after the demos: upload a wide CSV, load a profile, download the
+profile and the findings, then upload a long CSV. Each file carried its own marker (`CANARY-WIDE-7731`,
+`CANARY-PROF-7731`, `CANARY-LONG-7731`). A deliberate POST with a marker (intercepted, never sent) was the positive control.
+
+| Check | Result |
+|---|---|
+| Requests containing a marker in URL or body (excluding the control) | **0** |
+| Positive control | caught: `POST body=11 canary=true` |
+| Load requests that were not a plain GET, or had a body | **0** of 129 |
+| Load requests by host | cdn.jsdelivr.net 105, listing-checker.pages.dev 11, stlite.invalid 6, files.pythonhosted.org 4, pypi.org 2, in-browser 1 |
+| Request attempts after the first upload | **6**, all `GET https://stlite.invalid/app/media/...` (.json or .csv), no body |
+| Rows / subjects / findings: wide demo, long demo | 201/40/15 and 1005/40/15 |
+| Uploaded wide CSV / with marker profile / long CSV | 15 / 16 / 15 findings (the 16th is the profile's allowed-values rule) |
+
+**Correction to the earlier "zero requests" wording:** after an upload the page *does* attempt requests, to `stlite.invalid`.
+The download buttons ask for their in-memory files there when they are redrawn with new content. A second run recorded the
+outcome of each attempt after an upload: every one failed with `net::ERR_NAME_NOT_RESOLVED` and **no response came from any
+server**. `.invalid` is reserved and can never resolve. The path ends in a hash-like file name; with no address to connect
+to it is not transmitted (a DNS resolver can see the name `stlite.invalid` being looked up, nothing more).
+(Earlier runs showed 0 attempts because the uploaded file was identical to the demo already on screen.)
+
+Also in that second run: the two example profiles gave 15 findings on their demos, the non-clinical demo 1, no errors.
+
+Start-up with an empty cache: **54.3 s** to results and all views (one run, 4 GB laptop).
