@@ -62,7 +62,12 @@ python build_site.py     # run after changing any of those files; a test fails i
 python3 -m http.server 8600 --directory site    # preview at http://localhost:8600
 ```
 
-Cloudflare Pages settings: production branch `main`, no build command, output directory `site`.
+Deploy (Cloudflare Pages Direct Upload; the project is not linked to GitHub):
+
+```bash
+npx wrangler@4.170.0 login    # once; approve in the browser
+./deploy.sh                   # rebuilds site/app, runs the tests, uploads site/
+```
 
 ## Screenshot
 
