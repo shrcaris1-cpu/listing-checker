@@ -5,7 +5,7 @@ Written for a beginner. Open the files next to this and look at the real code.
 ## 1. pandas DataFrames
 A **DataFrame** is a table: rows, named columns, and an index that labels each row.
 `pd.read_csv("data/demo_vitals.csv")` loads the CSV into one. `df["sbp"]` is one column (a *Series*);
-`df.loc[5, "dbp"]` is one cell. In this project the index (0, 1, 2...) is the "row" number in findings.
+`df.loc[5, "dbp"]` is one cell. In this project the index (0, 1, 2...) plus 2 is the `csv_line` shown in findings, so it matches the line number in Excel (line 1 is the header).
 
 A blank cell becomes `NaN` ("not a number"). It is not equal to anything, not even itself; use `isna()` to test for it.
 That is also why a CSV column with a blank turns `122` into `122.0`: NaN needs a float column.
@@ -49,7 +49,7 @@ The thresholds live in `checks_config.yaml`, so changing a limit does not mean e
 
 ## 7. How the tests prove the checks work
 `make_data.py` builds clean synthetic data, then **deliberately breaks** specific cells and writes down exactly which
-ones in `data/injected_errors.csv` (row, column, error type). It uses a fixed random seed, so it is the same every time.
+ones in `data/injected_errors.csv` (csv_line, column, error type). It uses a fixed random seed, so it is the same every time.
 `tests/test_checks.py` runs all checks on that data and requires the findings to equal the injected list exactly:
 - anything in the injected list but not found = a check is **missing** errors;
 - anything found but not in the list = a **false positive** (a clean cell was flagged).

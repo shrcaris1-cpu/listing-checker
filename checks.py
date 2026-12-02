@@ -1,7 +1,7 @@
 """Data checks for a vitals listing. Pure pandas: no Streamlit, so tests can call it directly.
 
 Every check takes a DataFrame and returns a list of findings (dicts with FINDING_COLUMNS).
-'row' is the DataFrame index (0-based row of the CSV, header excluded).
+'csv_line' is the line number in the CSV file as Excel shows it (header = line 1, first data row = line 2).
 """
 from datetime import date
 from pathlib import Path
@@ -12,7 +12,7 @@ import yaml
 REQUIRED_COLUMNS = ["subject_id", "site", "visit", "visit_date", "consent_date",
                     "sbp", "dbp", "heart_rate", "temp_c", "weight_kg"]
 DATE_COLUMNS = ["visit_date", "consent_date"]
-FINDING_COLUMNS = ["row", "subject_id", "visit", "column", "check", "value", "message"]
+FINDING_COLUMNS = ["csv_line", "subject_id", "visit", "column", "check", "value", "message"]
 CHECK_NAMES = ["missing_value", "invalid_value", "out_of_range", "duplicate_visit",
                "visit_before_consent", "dates_not_ascending", "future_date", "dbp_ge_sbp"]
 
@@ -24,7 +24,7 @@ def load_config(path=None):
 
 def _finding(df, row, column, check, message):
     v = df.at[row, column] if column in df.columns else ""
-    return {"row": int(row), "subject_id": df.at[row, "subject_id"], "visit": df.at[row, "visit"],
+    return {"csv_line": int(row) + 2, "subject_id": df.at[row, "subject_id"], "visit": df.at[row, "visit"],
             "column": column, "check": check, "value": "" if pd.isna(v) else str(v), "message": message}
 
 
@@ -109,4 +109,4 @@ def run_all_checks(df, config=None, today=None):
     findings = (check_missing(df) + check_invalid(df, config) + check_ranges(df, config)
                 + check_duplicates(df) + check_visit_before_consent(df) + check_dates_ascending(df)
                 + check_future(df, today) + check_dbp_sbp(df))
-    return pd.DataFrame(findings, columns=FINDING_COLUMNS).sort_values(["row", "column"], kind="stable").reset_index(drop=True)
+    return pd.DataFrame(findings, columns=FINDING_COLUMNS).sort_values(["csv_line", "column"], kind="stable").reset_index(drop=True)

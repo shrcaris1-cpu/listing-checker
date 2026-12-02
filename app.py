@@ -36,7 +36,7 @@ def run(frame):
 
 
 findings = run(df)
-findings.insert(1, "site", df.loc[findings["row"], "site"].to_numpy())
+findings.insert(1, "site", df.loc[findings["csv_line"] - 2, "site"].to_numpy())  # csv_line = index + 2
 
 c1, c2, c3 = st.columns(3)
 c1.metric("Rows", len(df))
@@ -61,14 +61,14 @@ st.download_button("Download findings (CSV)", findings.to_csv(index=False), "fin
 st.subheader("Per-subject view")
 subject = st.selectbox("Subject", sorted(df["subject_id"].dropna().unique()))
 rows = df[df["subject_id"] == subject]
-flags = findings[findings["row"].isin(rows.index)]
+flags = findings[(findings["csv_line"] - 2).isin(rows.index)]
 
 
 def highlight(frame):
     css = pd.DataFrame("", index=frame.index, columns=frame.columns)
     for _, f in flags.iterrows():
         for col in f["column"].split("+"):  # duplicate findings name "subject_id+visit"
-            css.loc[f["row"], col] = "background-color: #ffb3b3; color: #000"
+            css.loc[f["csv_line"] - 2, col] = "background-color: #ffb3b3; color: #000"
     return css
 
 

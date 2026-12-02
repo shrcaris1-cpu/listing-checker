@@ -1,8 +1,8 @@
 """Generate SYNTHETIC vitals data with known, recorded errors.
 
 Writes data/demo_vitals.csv and data/injected_errors.csv.
-'row' in the error list is the 0-based row index of the CSV data (header excluded),
-the same numbering the checks use. Fixed seed: output is identical every run.
+'csv_line' in the error list is the line number in the CSV file (header = line 1,
+first data row = line 2), the same numbering the checks report. Fixed seed: output is identical every run.
 """
 import random
 from datetime import date, timedelta
@@ -76,7 +76,7 @@ def main():
     df = df.astype({c: "Int64" for c in ["sbp", "dbp", "heart_rate"]})  # no "122.0" where a blank forced floats
     OUT.mkdir(exist_ok=True)
     df.to_csv(OUT / "demo_vitals.csv", index=False)
-    pd.DataFrame(sorted(errors), columns=["row", "column", "error_type"]).to_csv(OUT / "injected_errors.csv", index=False)
+    pd.DataFrame(sorted((r + 2, c, t) for r, c, t in errors), columns=["csv_line", "column", "error_type"]).to_csv(OUT / "injected_errors.csv", index=False)
     print(f"{len(df)} rows, {df.subject_id.nunique()} subjects, {len(errors)} injected errors")
 
 

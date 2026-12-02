@@ -17,8 +17,8 @@ def demo_findings():
 def test_every_injected_error_found_and_nothing_else():
     _, found = demo_findings()
     injected = pd.read_csv(DATA / "injected_errors.csv")
-    expected = set(zip(injected["row"], injected["column"], injected["error_type"]))
-    got = set(zip(found["row"], found["column"], found["check"]))
+    expected = set(zip(injected["csv_line"], injected["column"], injected["error_type"]))
+    got = set(zip(found["csv_line"], found["column"], found["check"]))
     assert expected - got == set(), "missed injected errors"
     assert got - expected == set(), "false positives (flags on clean data)"
     assert len(found) == len(injected)  # no duplicate findings either
@@ -27,8 +27,8 @@ def test_every_injected_error_found_and_nothing_else():
 def test_clean_rows_have_no_findings():
     df, found = demo_findings()
     injected = pd.read_csv(DATA / "injected_errors.csv")
-    clean_rows = set(df.index) - set(injected["row"])
-    assert clean_rows and set(found["row"]).isdisjoint(clean_rows)
+    clean_lines = set(df.index + 2) - set(injected["csv_line"])
+    assert clean_lines and set(found["csv_line"]).isdisjoint(clean_lines)
 
 
 def tiny(**over):

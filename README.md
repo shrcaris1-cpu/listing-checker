@@ -35,7 +35,8 @@ Then open http://localhost:8501. Tick "Use demo data" or upload your own CSV.
 | `future_date` | visit_date or consent_date after today |
 | `dbp_ge_sbp` | diastolic not lower than systolic |
 
-Row numbers are 0-based positions in the data (header not counted).
+`csv_line` is the line number in your file as Excel shows it (header = line 1, first data row = line 2).
+It assumes no blank lines or multi-line cells in the file, which would shift the count.
 
 ## Demo data and tests
 
