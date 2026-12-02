@@ -65,16 +65,18 @@ st.download_button("Download findings (CSV)", findings.to_csv(index=False), "fin
 st.subheader("Per-subject view")
 subject = st.selectbox("Subject", sorted(df["subject_id"].dropna().unique()))
 rows = df[df["subject_id"] == subject]
-flags = findings[(findings["csv_line"] - 2).isin(rows.index)]
+rows = rows.set_axis(pd.Index(rows.index + 2, name="csv_line"))  # same numbering as the findings
+flags = findings[findings["csv_line"].isin(rows.index)]
 
 
 def highlight(frame):
     css = pd.DataFrame("", index=frame.index, columns=frame.columns)
     for _, f in flags.iterrows():
         for col in f["column"].split("+"):  # duplicate findings name "subject_id+visit"
-            css.loc[f["csv_line"] - 2, col] = "background-color: #ffb3b3; color: #000"
+            css.loc[f["csv_line"], col] = "background-color: #ffb3b3; color: #000"
     return css
 
 
-st.dataframe(rows.style.apply(highlight, axis=None), width="stretch")
+shown_rows = rows.style.apply(highlight, axis=None).format(lambda v: f"{v:g}" if isinstance(v, float) else v, na_rep="")
+st.dataframe(shown_rows, width="stretch")
 st.caption(f"{len(flags)} flagged cell(s) for {subject}; highlighted in red.")

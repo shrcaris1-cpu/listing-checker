@@ -19,3 +19,9 @@ def test_flagged_subject_view_and_filters_do_not_error():
     for subject in at.selectbox[0].options:  # every subject, flagged or clean
         at.selectbox[0].select(subject).run()
         assert not at.exception, subject
+
+
+def test_subject_view_numbers_rows_like_the_findings():
+    at = AppTest.from_file(APP, default_timeout=60).run()
+    at.selectbox[0].select("SUBJ-002").run()
+    assert list(at.dataframe[-1].value.index) == [7, 8, 9, 10, 11]  # header is line 1; its finding is on line 7
