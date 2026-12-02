@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "format": "wide",
+  "mapping": {
+    "subject_id": "subject",
+    "site": "site",
+    "visit": "visit",
+    "visit_date": "date",
+    "consent_date": "other_date",
+    "sbp": "measurement",
+    "dbp": "measurement",
+    "heart_rate": "measurement",
+    "temp_c": "measurement",
+    "weight_kg": "measurement"
+  },
+  "rules": [
+    {
+      "type": "required",
+      "target": "subject"
+    },
+    {
+      "type": "required",
+      "target": "site"
+    },
+    {
+      "type": "required",
+      "target": "visit"
+    },
+    {
+      "type": "required",
+      "target": "sbp"
+    },
+    {
+      "type": "required",
+      "target": "dbp"
+    },
+    {
+      "type": "required",
+      "target": "heart_rate"
+    },
+    {
+      "type": "required",
+      "target": "temp_c"
+    },
+    {
+      "type": "required",
+      "target": "weight_kg"
+    },
+    {
+      "type": "required",
+      "target": "visit_date"
+    },
+    {
+      "type": "required",
+      "target": "consent_date"
+    },
+    {
+      "type": "range",
+      "target": "sbp",
+      "min": 70,
+      "max": 200
+    },
+    {
+      "type": "range",
+      "target": "dbp",
+      "min": 40,
+      "max": 130
+    },
+    {
+      "type": "range",
+      "target": "heart_rate",
+      "min": 40,
+      "max": 150
+    },
+    {
+      "type": "range",
+      "target": "temp_c",
+      "min": 35,
+      "max": 41
+    },
+    {
+      "type": "range",
+      "target": "weight_kg",
+      "min": 30,
+      "max": 250
+    },
+    {
+      "type": "unique",
+      "columns": [
+        "subject",
+        "visit",
+        "test"
+      ]
+    },
+    {
+      "type": "date_order",
+      "left": "consent_date",
+      "right": "visit_date"
+    },
+    {
+      "type": "ascending"
+    },
+    {
+      "type": "no_future",
+      "target": "visit_date"
+    },
+    {
+      "type": "no_future",
+      "target": "consent_date"
+    },
+    {
+      "type": "comparison",
+      "left": "dbp",
+      "op": "<",
+      "right": "sbp"
+    }
+  ],
+  "breakdowns": [
+    "profile",
+    "missing",
+    "range",
+    "duplicates",
+    "dates",
+    "custom",
+    "subject",
+    "site",
+    "charts"
+  ]
+}

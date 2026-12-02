@@ -1,16 +1,16 @@
-csv_line,column,error_type
-7,dbp,out_of_range
-12,heart_rate,missing_value
-18,heart_rate,out_of_range
-68,dbp,dbp_ge_sbp
-72,sbp,missing_value
-79,visit_date,dates_not_ascending
-101,weight_kg,missing_value
-109,dbp,dbp_ge_sbp
-116,visit_date,future_date
-131,weight_kg,out_of_range
-148,sbp,out_of_range
-154,temp_c,out_of_range
-169,temp_c,missing_value
-187,visit_date,visit_before_consent
-202,subject_id+visit,duplicate_visit
+subject,visit,test,check,wide_lines,long_lines
+SUBJ-002,V1,dbp,out_of_range,7,28
+SUBJ-003,V1,heart_rate,missing_value,12,54
+SUBJ-004,V2,heart_rate,out_of_range,18,84
+SUBJ-014,V2,dbp,comparison,68,332 333
+SUBJ-015,V1,sbp,missing_value,72,352
+SUBJ-016,V3,visit_date,dates_not_ascending,79,387 388 389 390 391
+SUBJ-020,V5,weight_kg,missing_value,101,501
+SUBJ-022,V3,dbp,comparison,109,537 538
+SUBJ-023,V5,visit_date,future_date,116,572 573 574 575 576
+SUBJ-026,V5,weight_kg,out_of_range,131,651
+SUBJ-030,V2,sbp,out_of_range,148,732
+SUBJ-031,V3,temp_c,out_of_range,154,765
+SUBJ-034,V3,temp_c,missing_value,169,840
+SUBJ-038,V1,visit_date,date_order,187,927 928 929 930 931
+SUBJ-040,V2,,duplicate,198 202,982 983 984 985 986 1002 1003 1004 1005 1006

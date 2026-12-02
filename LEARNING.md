@@ -5,7 +5,7 @@ Written for a beginner. Open the files next to this and look at the real code.
 ## 1. pandas DataFrames
 A **DataFrame** is a table: rows, named columns, and an index that labels each row.
 `pd.read_csv("data/demo_vitals.csv")` loads the CSV into one. `df["sbp"]` is one column (a *Series*);
-`df.loc[5, "dbp"]` is one cell. In this project the index (0, 1, 2...) plus 2 is the `csv_line` shown in findings, so it matches the line number in Excel (line 1 is the header).
+`df.loc[5, "dbp"]` is one cell. In this project the table read from a CSV is indexed by the **CSV line number** of each record (line 1 is the header), so findings match what you see in Excel.
 
 A blank cell becomes `NaN` ("not a number"). It is not equal to anything, not even itself; use `isna()` to test for it.
 That is also why a CSV column with a blank turns `122` into `122.0`: NaN needs a float column.
@@ -23,7 +23,7 @@ so a missing value is not reported as "out of range"; the missing-value check re
 
 ## 3. groupby
 `df.groupby("subject_id")` splits the table into one piece per subject and lets you do something to each piece.
-`check_dates_ascending` sorts each subject's visits by number, then uses `shift()` to line each visit up with the
+`check_ascending` takes the latest date of each subject + visit (`groupby([...]).max()`), then uses `shift()` to line each visit up with the
 previous one and compares the dates. `value_counts()` (findings per check in the app) is a quick count of each value.
 
 ## 4. Dates
@@ -36,20 +36,21 @@ The "future date" check compares against today's date. Tests pin "today" to a fi
 Streamlit runs `app.py` **from top to bottom every time** you click, type or upload. There is no event loop to write.
 Each widget (`st.selectbox`, `st.multiselect`...) returns its current value, and the lines below use it.
 Consequences:
-- Anything slow should be cached: `@st.cache_data` on `run()` means the checks only re-run when the data changes, not on every click.
+- Anything slow should be cached: `@st.cache_data` on `find()` means the checks only re-run when the data changes, not on every click.
 - `st.stop()` ends the run early (used when there is no data or columns are missing).
-- Variables do not survive between runs (unless you use `st.session_state`; this app doesn't need to).
+- Variables do not survive between runs (unless you use `st.session_state`). Widgets remember their value by `key`, so this app puts a fingerprint of the file and
+  profile into each key: a new file gives fresh widgets with new defaults.
 
 ## 6. Why the checks are separate from the UI
 `checks.py` knows nothing about Streamlit: you give it a DataFrame and get findings back. Reasons:
 - **Testable**: pytest can call it directly in milliseconds. Testing code that is tangled with a web page is much harder.
 - **Replaceable**: you could use the same checks from a command-line script or another app.
 - **Readable**: `app.py` is only about showing things; `checks.py` is only about rules.
-The thresholds live in `checks_config.yaml`, so changing a limit does not mean editing code.
+The limits are data (rules), not code: see section 14.
 
 ## 7. How the tests prove the checks work
 `make_data.py` builds clean synthetic data, then **deliberately breaks** specific cells and writes down exactly which
-ones in `data/injected_errors.csv` (csv_line, column, error type). It uses a fixed random seed, so it is the same every time.
+ones in `data/injected_errors.csv` (subject, visit, test, check, and the CSV lines in each format). It uses a fixed random seed, so it is the same every time.
 `tests/test_checks.py` runs all checks on that data and requires the findings to equal the injected list exactly:
 - anything in the injected list but not found = a check is **missing** errors;
 - anything found but not in the list = a **false positive** (a clean cell was flagged).
@@ -92,3 +93,47 @@ leads to the app. The `<title>`, `meta description`, canonical URL and Open Grap
 the browser makes, upload a file, and look at what happens next. Two tricks make it convincing: a **marker** string inside the file you can
 search for in every request, and a **positive control**, deliberately sending the marker to prove the recorder would have caught it.
 Limits: this proves one run, in one browser, for this version. Re-test after upgrading stlite.
+
+## 12. Wide and long: two shapes of the same data
+**Wide** has one row per subject visit and one column per measurement:
+
+| subject | visit | sbp | dbp |
+|---|---|---|---|
+| A | V1 | 120 | 80 |
+
+**Long** has one row per measurement, with the name in one column and the number in another (how CDISC SDTM stores vitals):
+
+| USUBJID | VISIT | VSTESTCD | VSORRES |
+|---|---|---|---|
+| A | V1 | sbp | 120 |
+| A | V1 | dbp | 80 |
+
+Wide is easy to read. Long can take any new test without a new column.
+
+## 13. Normalising: melt and pivot
+Writing every check twice would be slow and the two versions would drift. `normalize.py` turns **both** shapes into one
+long table (`line, record, subject, site, visit, ..., test, value, unit`), and the checks only ever see that.
+
+In pandas, wide to long is **melt** and long to wide is **pivot**:
+
+```python
+long = wide.melt(id_vars=["subject", "visit"], var_name="test", value_name="value")
+wide = long.pivot(index=["subject", "visit"], columns="test", values="value")
+```
+`pivot` fails if a subject + visit + test appears twice, which is exactly what a duplicate is. And neither remembers CSV
+line numbers. So `normalize.py` does the melt by hand: one small table per measurement column, each carrying `line`,
+then `pd.concat` and sort. `record` says what belongs together (a line in wide data, a subject + visit in long data),
+which is how "DBP < SBP" can be checked in both.
+
+Identical results from both shapes are a strong test: `test_wide_and_long_give_identical_findings`.
+
+## 14. Config-driven design
+Before, the program *contained* the rules ("sbp must be 70-200", "the column is called visit_date"). Now the program only
+knows **kinds** of rules; which ones, on which columns, with which numbers, is **data**: a list of small dictionaries,
+saved as JSON in a study profile.
+- A new study needs a new profile, not new code.
+- The same file can be reviewed, versioned and shared. The `version` field lets a later program recognise an old file.
+- The price: data from a file can be wrong or hostile, so `study_profile.loads` checks every field before use, and text
+  from files is escaped before it is shown (`normalize.esc`) or written to a spreadsheet (`normalize.safe_csv`).
+- `checks.CHECKS` is a table from rule type to (breakdown, function). Unticked breakdowns are simply never looked up,
+  and adding a rule type means one function and one line.

@@ -1,7 +1,0 @@
-# Plausible ranges (inclusive). Values outside are flagged.
-ranges:
-  sbp: [70, 200]
-  dbp: [40, 130]
-  heart_rate: [40, 150]
-  temp_c: [35, 41]
-  weight_kg: [30, 250]

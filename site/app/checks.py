@@ -1,112 +1,234 @@
-"""Data checks for a vitals listing. Pure pandas: no Streamlit, so tests can call it directly.
+"""Rules -> findings, on the long table made by normalize.py. Pure pandas: no Streamlit.
 
-Every check takes a DataFrame and returns a list of findings (dicts with FINDING_COLUMNS).
-'csv_line' is the line number in the CSV file as Excel shows it (header = line 1, first data row = line 2).
+A rule is a dict, for example {"type": "range", "target": "sbp", "min": 70, "max": 200}.
+Only the rules whose breakdown is ticked run. One finding per problem: rows that repeat the same
+problem for a subject + visit are grouped, and ALL their CSV lines are listed.
 """
 from datetime import date
-from pathlib import Path
 
 import pandas as pd
-import yaml
 
-REQUIRED_COLUMNS = ["subject_id", "site", "visit", "visit_date", "consent_date",
-                    "sbp", "dbp", "heart_rate", "temp_c", "weight_kg"]
-DATE_COLUMNS = ["visit_date", "consent_date"]
-FINDING_COLUMNS = ["csv_line", "subject_id", "visit", "column", "check", "value", "message"]
-CHECK_NAMES = ["missing_value", "invalid_value", "out_of_range", "duplicate_visit",
-               "visit_before_consent", "dates_not_ascending", "future_date", "dbp_ge_sbp"]
+from normalize import VISIT_DATE, dates, numbers
 
-
-def load_config(path=None):
-    path = Path(path) if path else Path(__file__).with_name("checks_config.yaml")
-    return yaml.safe_load(path.read_text())
+BREAKDOWNS = {"profile": "Data profile", "missing": "Missing values", "range": "Range checks",
+              "duplicates": "Duplicates", "dates": "Date checks", "custom": "Custom rules",
+              "subject": "Per-subject view", "site": "Per-site summary", "charts": "Distributions"}
+OPERATORS = {"<": "lt", "<=": "le", ">": "gt", ">=": "ge", "=": "eq"}
+IDENTIFIERS = ["subject", "site", "visit"]
+UNIQUE_COLUMNS = ["subject", "site", "visit", "date", "test"]
+FINDING_COLUMNS = ["csv_lines", "site", "subject", "visit", "test", "check", "value", "message"]
+_EMIT = ["line", "subject", "site", "visit", "test", "value"]
 
 
-def _finding(df, row, column, check, message):
-    v = df.at[row, column] if column in df.columns else ""
-    return {"csv_line": int(row) + 2, "subject_id": df.at[row, "subject_id"], "visit": df.at[row, "visit"],
-            "column": column, "check": check, "value": "" if pd.isna(v) else str(v), "message": message}
-
-
-def _dates(df, col):
-    return pd.to_datetime(df[col], errors="coerce")
-
-
-def _nums(df, col):
-    return pd.to_numeric(df[col], errors="coerce")
-
-
-def check_missing(df):
-    return [_finding(df, r, c, "missing_value", f"{c} is missing")
-            for c in df.columns for r in df.index[df[c].isna() | (df[c].astype(str).str.strip() == "")]]
-
-
-def check_invalid(df, config):
-    """Non-blank values that are not a date / number where one is required."""
-    out = []
-    numeric = list(config["ranges"])
-    for c in DATE_COLUMNS + numeric:
-        parsed = _dates(df, c) if c in DATE_COLUMNS else _nums(df, c)
-        bad = df[c].notna() & (df[c].astype(str).str.strip() != "") & parsed.isna()
-        kind = "date" if c in DATE_COLUMNS else "number"
-        out += [_finding(df, r, c, "invalid_value", f"{c} is not a valid {kind}") for r in df.index[bad]]
+def _emit(rows, check, message):
+    """rows of the long table -> raw findings. message: str, or a function of one row."""
+    out = rows[_EMIT].copy()
+    out["check"] = check
+    out["message"] = [message(r) for r in rows.itertuples()] if callable(message) else message
     return out
 
 
-def check_ranges(df, config):
+def _invalid(rows, parsed, kind):
+    bad = rows[(rows["value"] != "") & parsed.isna()]
+    return _emit(bad, "invalid_value", lambda r: f"{r.test} '{r.value}' is not a valid {kind}")
+
+
+def check_required(long, rules, today, notes):
     out = []
-    for c, (lo, hi) in config["ranges"].items():
-        x = _nums(df, c)
-        for r in df.index[(x < lo) | (x > hi)]:
-            out.append(_finding(df, r, c, "out_of_range", f"{c} {x[r]:g} outside {lo}–{hi}"))
+    for rule in rules:
+        target = rule["target"]
+        if target in IDENTIFIERS:
+            rows = long.drop_duplicates("line")
+            rows = rows[rows[target] == ""].assign(test=target, value="")
+        else:
+            rows = long[(long["test"] == target) & (long["value"] == "")]
+        out.append(_emit(rows, "missing_value", f"{target} is missing"))
     return out
 
 
-def check_duplicates(df):
-    dup = df.duplicated(subset=["subject_id", "visit"], keep="first")
-    return [_finding(df, r, "subject_id+visit", "duplicate_visit",
-                     f"{df.at[r, 'subject_id']} {df.at[r, 'visit']} appears more than once")
-            for r in df.index[dup]]
-
-
-def check_visit_before_consent(df):
-    bad = _dates(df, "visit_date") < _dates(df, "consent_date")
-    return [_finding(df, r, "visit_date", "visit_before_consent",
-                     f"visit_date {df.at[r, 'visit_date']} is before consent_date {df.at[r, 'consent_date']}")
-            for r in df.index[bad]]
-
-
-def check_dates_ascending(df):
-    """Within a subject, ordered by visit number, a date must not be earlier than the previous visit's."""
-    t = pd.DataFrame({"subject_id": df["subject_id"], "date": _dates(df, "visit_date"),
-                      "n": pd.to_numeric(df["visit"].astype(str).str.extract(r"(\d+)")[0], errors="coerce")})
-    t = t.dropna(subset=["date", "n"]).sort_values(["subject_id", "n"], kind="stable")
-    prev = t.groupby("subject_id")["date"].shift()
-    return [_finding(df, r, "visit_date", "dates_not_ascending",
-                     f"visit_date {df.at[r, 'visit_date']} is earlier than the previous visit's ({prev[r].date()})")
-            for r in prev.index[t["date"] < prev]]
-
-
-def check_future(df, today):
+def check_range(long, rules, today, notes):
     out = []
-    for c in DATE_COLUMNS:
-        for r in df.index[_dates(df, c) > pd.Timestamp(today)]:
-            out.append(_finding(df, r, c, "future_date", f"{c} {df.at[r, c]} is in the future"))
+    for rule in rules:
+        rows = long[long["test"] == rule["target"]]
+        x = numbers(rows["value"])
+        out.append(_invalid(rows, x, "number"))
+        lo, hi = rule.get("min"), rule.get("max")
+        bad = pd.Series(False, index=rows.index)
+        if lo is not None:
+            bad |= x < lo
+        if hi is not None:
+            bad |= x > hi
+        limits = f"{'' if lo is None else f'{lo:g}'}–{'' if hi is None else f'{hi:g}'}"
+        out.append(_emit(rows[bad], "out_of_range", lambda r: f"{r.test} {r.value} outside {limits}"))
     return out
 
 
-def check_dbp_sbp(df):
-    bad = _nums(df, "dbp") >= _nums(df, "sbp")
-    return [_finding(df, r, "dbp", "dbp_ge_sbp", f"dbp {df.at[r, 'dbp']} is not lower than sbp {df.at[r, 'sbp']}")
-            for r in df.index[bad]]
+def check_unique(long, rules, today, notes):
+    out = []
+    base = long[long["kind"] == "value"]  # date columns repeat on every line of long data
+    if base.empty:
+        base = long
+    for rule in rules:
+        columns = rule["columns"]
+        rows = base if "test" in columns else base.drop_duplicates("line")
+        key_columns = [c for c in columns if c != "test"]
+        if key_columns:
+            rows = rows[(rows[key_columns] != "").all(axis=1)]
+        dup = rows[rows.duplicated(columns, keep=False)].copy()
+        if dup.empty:
+            continue
+        label = " + ".join(columns)
+        # name the tests only when just SOME of a subject+visit's tests are repeated
+        mine = base.merge(dup[["subject", "visit"]].drop_duplicates())  # only these need grouping: fast on big files
+        all_tests = mine.groupby(["subject", "visit"])["test"].agg(lambda s: frozenset(s))
+        repeated = dup.groupby(["subject", "visit"])["test"].agg(lambda s: frozenset(s))
+        names = {k: "" if v == all_tests[k] else ", ".join(sorted(v)) for k, v in repeated.items()}
+        dup["test"] = [names[k] for k in zip(dup["subject"], dup["visit"])]
+        dup["value"] = ""
+        out.append(_emit(dup.drop_duplicates("line"), "duplicate", f"{label} appears more than once"))
+    return out
 
 
-def run_all_checks(df, config=None, today=None):
-    """Run every check; return findings as a DataFrame sorted by row."""
-    config = config or load_config()
+def check_date_order(long, rules, today, notes):
+    out = []
+    for rule in rules:
+        first, second = rule["left"], rule["right"]
+        a, b = long[long["test"] == first], long[long["test"] == second]
+        for rows in (a, b):
+            out.append(_invalid(rows, dates(rows["value"]), "date (use YYYY-MM-DD)"))
+        # two date columns sit on the same line; a date held as a long-format test is matched by record
+        on = "line" if (a["kind"] == "date").all() and (b["kind"] == "date").all() else "record"
+        earlier = a.drop_duplicates(on).set_index(on)["value"]
+        paired = b.assign(other=b[on].map(earlier))
+        paired = paired[paired["other"].notna()]
+        bad = paired[dates(paired["value"]) < dates(paired["other"])]
+        out.append(_emit(bad, "date_order", lambda r: f"{second} {r.value} is before {first} {r.other}"))
+    return out
+
+
+def check_ascending(long, rules, today, notes):
+    rows = long[long["test"] == VISIT_DATE]
+    out = [_invalid(rows, dates(rows["value"]), "date (use YYYY-MM-DD)")]
+    t = rows.assign(when=dates(rows["value"]))
+    t = t[(t["subject"] != "") & t["when"].notna()]
+    if t["visit_order"].isna().any():
+        notes.append("Visit order: some visits have no visit number or digits in their label, "
+                     "so 'dates ascending' skipped them.")
+    t = t.dropna(subset=["visit_order"])
+    latest = t.groupby(["subject", "visit_order"])["when"].max()  # sorted by subject, then visit order
+    previous = latest.groupby(level="subject").shift().rename("previous")
+    t = t.join(previous, on=["subject", "visit_order"])
+    bad = t[t["when"] < t["previous"]]
+    out.append(_emit(bad, "dates_not_ascending",
+                     lambda r: f"visit date {r.value} is earlier than the previous visit's ({r.previous.date()})"))
+    return out
+
+
+def check_no_future(long, rules, today, notes):
+    out = []
+    for rule in rules:
+        rows = long[long["test"] == rule["target"]]
+        when = dates(rows["value"])
+        out.append(_invalid(rows, when, "date (use YYYY-MM-DD)"))
+        out.append(_emit(rows[when > pd.Timestamp(today)], "future_date",
+                         lambda r: f"{r.test} {r.value} is in the future"))
+    return out
+
+
+def check_allowed(long, rules, today, notes):
+    out = []
+    for rule in rules:
+        target, allowed = rule["target"], [str(v).strip() for v in rule["values"]]
+        if target in IDENTIFIERS:
+            rows = long.drop_duplicates("line")
+            rows = rows.assign(test=target, value=rows[target])
+        else:
+            rows = long[long["test"] == target]
+        bad = rows[(rows["value"] != "") & ~rows["value"].isin(allowed)]
+        out.append(_emit(bad, "not_allowed", lambda r: f"{r.test} '{r.value}' is not an allowed value"))
+    return out
+
+
+def check_comparison(long, rules, today, notes):
+    out = []
+    for rule in rules:
+        left, op, right = rule["left"], rule["op"], rule["right"]
+        a, b = long[long["test"] == left], long[long["test"] == right]
+        for rows in (a, b):
+            out.append(_invalid(rows, numbers(rows["value"]), "number"))
+        first_a, first_b = a.drop_duplicates("record"), b.drop_duplicates("record").set_index("record")["value"]
+        paired = first_a.assign(other=first_a["record"].map(first_b))
+        x, y = numbers(paired["value"]), numbers(paired["other"])
+        bad = paired[x.notna() & y.notna() & ~getattr(x, OPERATORS[op])(y)]
+        if bad.empty:
+            continue
+        # list every line that carries either side of the failed comparison
+        wanted = bad.set_index("record")
+        lines = []
+        for test, value_column in ((left, "value"), (right, "other")):
+            side = long[(long["test"] == test) & long["record"].isin(wanted.index)]
+            side = side[side["value"] == side["record"].map(wanted[value_column])]
+            lines.append(side)
+        both = pd.concat(lines)
+        both = both.assign(test=left, value=both["record"].map(wanted["value"]), other=both["record"].map(wanted["other"]))
+        out.append(_emit(both, "comparison",
+                         lambda r: f"expected {left} {op} {right}, but {left} is {r.value} and {right} is {r.other}"))
+    return out
+
+
+# rule type -> (breakdown it belongs to, function)
+CHECKS = {
+    "required": ("missing", check_required),
+    "range": ("range", check_range),
+    "unique": ("duplicates", check_unique),
+    "date_order": ("dates", check_date_order),
+    "ascending": ("dates", check_ascending),
+    "no_future": ("dates", check_no_future),
+    "allowed": ("custom", check_allowed),
+    "comparison": ("custom", check_comparison),
+}
+
+
+def rule_names(rule):
+    """Tests / identifiers a rule refers to."""
+    kind = rule["type"]
+    if kind in ("date_order", "comparison"):
+        return [rule["left"], rule["right"]]
+    if kind == "unique":
+        return [c for c in rule["columns"] if c != "test"]
+    if kind == "ascending":
+        return [VISIT_DATE, "subject"]
+    return [rule["target"]]
+
+
+def run_checks(long, rules, breakdowns, today=None):
+    """-> (findings DataFrame with FINDING_COLUMNS, notes). Rules whose columns are absent are skipped and noted."""
     today = today or date.today()
-    df = df.reset_index(drop=True)
-    findings = (check_missing(df) + check_invalid(df, config) + check_ranges(df, config)
-                + check_duplicates(df) + check_visit_before_consent(df) + check_dates_ascending(df)
-                + check_future(df, today) + check_dbp_sbp(df))
-    return pd.DataFrame(findings, columns=FINDING_COLUMNS).sort_values(["csv_line", "column"], kind="stable").reset_index(drop=True)
+    notes, raw = [], []
+    available = set(long["test"]) | {c for c in IDENTIFIERS + ["date"] if (long[c] != "").any()}
+    for kind, (breakdown, check) in CHECKS.items():
+        if breakdown not in breakdowns:
+            continue
+        usable = []
+        for rule in (r for r in rules if r["type"] == kind):
+            absent = [n for n in rule_names(rule) if n not in available]
+            if absent:
+                notes.append(f"Skipped a '{kind}' rule: no data for {', '.join(absent)}.")
+            else:
+                usable.append(rule)
+        if usable:
+            raw += check(long, usable, today, notes)
+    raw = [r for r in raw if not r.empty]
+    if not raw:
+        return pd.DataFrame(columns=FINDING_COLUMNS), notes
+    found = pd.concat(raw, ignore_index=True)
+    # without both a subject and a visit we cannot tell that two lines are the same problem
+    found["alone"] = found["line"].where((found["subject"] == "") | (found["visit"] == ""), 0)
+    grouped = (found.groupby(["check", "test", "value", "subject", "visit", "alone"], sort=False)
+               .agg(site=("site", "first"), message=("message", "first"),
+                    lines=("line", lambda s: sorted(set(s))))
+               .reset_index())
+    grouped["first"] = grouped["lines"].str[0]
+    grouped["csv_lines"] = [", ".join(map(str, x)) for x in grouped["lines"]]
+    grouped = grouped.sort_values(["first", "test", "check"], kind="stable")
+    return grouped[FINDING_COLUMNS].reset_index(drop=True), notes

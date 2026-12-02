@@ -6,21 +6,21 @@
 <meta name="color-scheme" content="light dark">
 <meta name="google-site-verification" content="Xu6obYmGy_7-smjiEqZMr7-kNGfrg84J_BndJbJsjk0" />
 <title>Free CSV Data Listing Checker: Runs in Your Browser</title>
-<meta name="description" content="Free CSV data listing checker: find missing values, out-of-range vitals, duplicates and date errors in your browser. Your file is never uploaded.">
+<meta name="description" content="Free CSV data checker for wide or long clinical listings: profile columns, set rules, find errors with CSV line numbers. Runs in your browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%230369a1%27/%3E%3Cpath d=%27M4 8.5l3 3 5-6%27 stroke=%27white%27 stroke-width=%271.8%27 fill=%27none%27/%3E%3C/svg%3E">
 <link rel="canonical" href="https://listing-checker.pages.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Data Listing Checker">
 <meta property="og:title" content="Free CSV Data Listing Checker: Runs in Your Browser">
-<meta property="og:description" content="Find missing values, out-of-range vitals, duplicates and date errors in a CSV. Runs in your browser; your file is never uploaded.">
+<meta property="og:description" content="Profile a CSV, set your own rules and find errors, in wide or long format. Runs in your browser; your file is never uploaded.">
 <meta property="og:url" content="https://listing-checker.pages.dev/">
 <meta property="og:image" content="https://listing-checker.pages.dev/img/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Data Listing Checker showing 201 rows, 40 subjects and 15 findings.">
+<meta property="og:image:alt" content="Data Listing Checker showing 201 CSV rows, 40 subjects and 15 findings.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Free CSV Data Listing Checker: Runs in Your Browser">
-<meta name="twitter:description" content="Find missing values, out-of-range vitals, duplicates and date errors in a CSV. Your file is never uploaded.">
+<meta name="twitter:description" content="Profile a CSV, set your own rules and find errors. Your file is never uploaded.">
 <meta name="twitter:image" content="https://listing-checker.pages.dev/img/og-image.png">
 <script type="application/ld+json">
 {
@@ -28,7 +28,7 @@
   "@type": "SoftwareApplication",
   "name": "Data Listing Checker",
   "url": "https://listing-checker.pages.dev/",
-  "description": "Checks a CSV of clinical-style listing data for missing values, out-of-range vitals, duplicate visits and date errors. Runs entirely in the browser.",
+  "description": "Profiles and checks CSV listings in wide or long format against editable rules. Runs entirely in the browser.",
   "applicationCategory": "BusinessApplication",
   "operatingSystem": "Any (web browser)",
   "isAccessibleForFree": true,
@@ -70,29 +70,29 @@ footer { margin-top:4rem; border-top:1px solid var(--line); padding:1.5rem 0 3re
 <main class="wrap">
 
 <h1>Free CSV data listing checker that runs in your browser</h1>
-<p class="lead">Drop in a CSV of clinical-style listing data (vitals by subject and visit) and get a list of the data issues: missing values, out-of-range vitals, duplicate visits and date errors. Each finding gives the CSV line number, so you can find it in Excel.</p>
+<p class="lead">Open a CSV of clinical-style data, wide (one column per measurement) or long (one row per test). Tell the checker what your columns mean, adjust the rules, and get a list of data issues with the CSV line numbers, so you can find them in Excel.</p>
 <a class="btn" href="/app/">Open the checker</a>
 <p class="note">Free, no account. Use synthetic or de-identified data only. The app can take 40 seconds or more to start.</p>
 
-<h2>What it checks</h2>
+<h2>What it does</h2>
+<p>The checker guesses the format and what each column means (including common names such as <code>USUBJID</code>, <code>VSTESTCD</code> and <code>VSORRES</code>); you confirm or correct it. Then you tick the breakdowns you want.</p>
 <table>
-<thead><tr><th>Check</th><th>What it flags</th></tr></thead>
+<thead><tr><th>Breakdown</th><th>What you get</th></tr></thead>
 <tbody>
-<tr><td>Missing values</td><td>Any blank cell</td></tr>
-<tr><td>Invalid values</td><td>A date or number that cannot be read</td></tr>
-<tr><td>Out-of-range vitals</td><td>Systolic and diastolic blood pressure, heart rate, temperature and weight outside plausible limits</td></tr>
-<tr><td>Duplicate visits</td><td>The same subject and visit appearing more than once</td></tr>
-<tr><td>Visit before consent</td><td>A visit dated earlier than the subject&rsquo;s consent date</td></tr>
-<tr><td>Dates out of order</td><td>A visit dated earlier than the subject&rsquo;s previous visit</td></tr>
-<tr><td>Future dates</td><td>Visit or consent dates after today</td></tr>
-<tr><td>Diastolic &ge; systolic</td><td>Blood pressure values that cannot both be right</td></tr>
+<tr><td>Data profile</td><td>For every column: type, missing share, distinct values, range, common values and possible outliers. Works on any CSV.</td></tr>
+<tr><td>Missing values</td><td>Blank cells in the columns or tests you require</td></tr>
+<tr><td>Range checks</td><td>Numbers outside your minimum and maximum, and values that are not numbers</td></tr>
+<tr><td>Duplicates</td><td>Repeated rows for a key you choose, such as subject, visit and test</td></tr>
+<tr><td>Date checks</td><td>Dates in the wrong order, visits out of sequence, future or unreadable dates</td></tr>
+<tr><td>Custom rules</td><td>Allowed values, and comparisons such as diastolic below systolic</td></tr>
+<tr><td>Views</td><td>Per-subject view with flagged cells, per-site summary, simple distribution charts</td></tr>
 </tbody>
 </table>
-<p>You can filter the findings by check and site, look at one subject&rsquo;s visits with the flagged cells highlighted, and download the findings as a CSV.</p>
+<p>Common vital signs get suggested limits, which you can change. Save your column mapping and rules as a <strong>study profile</strong> file and load it next time. Download the findings as a CSV.</p>
 
 <h2>See it working</h2>
-<p><img src="/img/screenshot.webp" width="1280" height="1000" alt="Data Listing Checker with demo data: 201 rows, 40 subjects, 15 findings, and a table of findings by check." loading="lazy"></p>
-<p class="note">The built-in demo data is synthetic, with 15 deliberately planted errors. The checker finds all 15.</p>
+<p><img src="/img/screenshot.webp" width="1280" height="1000" alt="Data Listing Checker with the wide vitals demo: breakdown checkboxes, 201 CSV rows, 40 subjects, 15 findings." loading="lazy"></p>
+<p class="note">The built-in vitals demo is synthetic and comes in both formats, with the same 15 planted errors. The checker finds all 15 in each.</p>
 
 <h2>Privacy: your file stays on your device</h2>
 <div class="privacy">
@@ -104,17 +104,20 @@ footer { margin-top:4rem; border-top:1px solid var(--line); padding:1.5rem 0 3re
 <h2>How to use it</h2>
 <ol>
 <li>Click <a href="/app/">Open the checker</a> and wait for it to load.</li>
-<li>Tick &ldquo;Use demo data&rdquo; to try it, or upload your own CSV in the sidebar.</li>
-<li>Read the findings, filter them, and download the list.</li>
+<li>Try a demo, or upload your own CSV in the sidebar.</li>
+<li>Check the format and column mapping, adjust the rules and tick the breakdowns.</li>
+<li>Read the findings, download them, and save your study profile.</li>
 </ol>
-<p>Your CSV needs these columns: <code>subject_id</code>, <code>site</code>, <code>visit</code>, <code>visit_date</code>, <code>consent_date</code>, <code>sbp</code>, <code>dbp</code>, <code>heart_rate</code>, <code>temp_c</code>, <code>weight_kg</code>. Dates as <code>YYYY-MM-DD</code>, visits like <code>V1</code>, <code>V2</code>.</p>
+<p>Your CSV needs a header line. Dates must be written <code>YYYY-MM-DD</code> (or like <code>17-Jun-2025</code>). Very large files are slow in a browser; the app warns you above about 500,000 cells (50,000 lines of 10 columns).</p>
 
 <h2>FAQ</h2>
 <details><summary>Is my CSV uploaded anywhere?</summary><p>No. The file is processed in your browser and never sent to a server. See the privacy section above for how we tested it.</p></details>
 <details><summary>Can I use real patient data?</summary><p>No. Use synthetic or de-identified data only. This is a free tool, not validated or certified software, and it does not replace your organisation&rsquo;s data-handling rules.</p></details>
 <details><summary>Why does it take a while to open?</summary><p>A Python engine and data libraries have to be downloaded and started inside your browser. In our test this took about 40 seconds on a modest laptop; it depends on your computer and connection.</p></details>
 <details><summary>Does it work offline?</summary><p>Not on the first visit, because the engine has to be downloaded. There is also a version you can run on your own computer; see the README on GitHub.</p></details>
-<details><summary>Can I change the limits for blood pressure, heart rate and so on?</summary><p>Not in the online version, which uses the standard limits (for example systolic 70&ndash;200, heart rate 40&ndash;150). If you run it on your own computer you can edit <code>checks_config.yaml</code>.</p></details>
+<details><summary>Can I change the limits and rules?</summary><p>Yes. Every suggested rule can be edited, removed or added to in the app, and saved in a study profile file on your computer.</p></details>
+<details><summary>Does it work with my column names?</summary><p>Any names work, because you choose what each column means. Common names are guessed for you. Units are not converted: if a unit column shows something unexpected, such as &deg;F, no default limit is applied.</p></details>
+<details><summary>What does it not check?</summary><p>It only applies the rules you can see. It cannot tell that an expected row is absent, does not read SAS or Excel files, does not join several files, and does not replace data review.</p></details>
 <details><summary>Is it free? Can I see the code?</summary><p>Yes to both. It is open source under the MIT licence: <a href="https://github.com/uragor000-droid/listing-checker">github.com/uragor000-droid/listing-checker</a>.</p></details>
 
 </main>

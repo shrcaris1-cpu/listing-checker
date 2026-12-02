@@ -21,12 +21,18 @@
   import { mount } from "https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/stlite.js";
   mount({
     entrypoint: "app.py",
-    requirements: ["pandas", "pyyaml", "jinja2"],
+    requirements: ["pandas", "jinja2"],
     files: {
       "app.py": { url: "./app.py" },
       "checks.py": { url: "./checks.py" },
-      "checks_config.yaml": { url: "./checks_config.yaml" },
+      "normalize.py": { url: "./normalize.py" },
+      "autoprofile.py": { url: "./autoprofile.py" },
+      "study_profile.py": { url: "./study_profile.py" },
       "data/demo_vitals.csv": { url: "./data/demo_vitals.csv" },
+      "data/demo_vitals_long.csv": { url: "./data/demo_vitals_long.csv" },
+      "data/demo_nonclinical.csv": { url: "./data/demo_nonclinical.csv" },
+      "profiles/vitals-wide.json": { url: "./profiles/vitals-wide.json" },
+      "profiles/vitals-long.json": { url: "./profiles/vitals-long.json" },
     },
     streamlitConfig: { "client.toolbarMode": "minimal", "browser.gatherUsageStats": false },
   }, document.getElementById("root"));
