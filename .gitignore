@@ -5,4 +5,5 @@ __pycache__/
 .wrangler/
 .vendor-cache/
 site/vendor/
+.venv-build/
 .playwright-mcp/

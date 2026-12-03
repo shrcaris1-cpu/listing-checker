@@ -68,3 +68,10 @@ def test_only_the_unused_parts_of_stlite_are_dropped(monkeypatch):
 def test_the_runtime_is_fetched_only_when_the_button_is_pointed_at():
     page = (ROOT / "site/index.html").read_text()
     assert '"pointerenter", "pointerdown", "focus"' in page and 'addEventListener("load"' not in page
+
+
+@pytest.mark.parametrize("built", [{"a": "1", "b": "changed"}, {"a": "1"}, {"a": "1", "b": "2", "extra": "3"}])
+def test_a_build_that_differs_from_the_manifest_is_refused(built):
+    vendor.check_built({"a": "1", "b": "2"}, {"a": "1", "b": "2"})
+    with pytest.raises(SystemExit):
+        vendor.check_built(built, {"a": "1", "b": "2"})

@@ -3,7 +3,8 @@
     python vendor.py          # download (cached), verify checksums, build site/vendor/
     python vendor.py --pin    # only after changing a version below: record new checksums
 
-Nothing here is committed to git except the checksums (vendor-pins.json).
+Nothing here is committed to git except vendor-manifest.json: the SHA-256 of every file downloaded and every file
+built. A download or a built file that differs stops the build.
 It uses Pyodide's "pyc" build: Python files already compiled, so the browser does not compile them on every visit.
 """
 import hashlib
@@ -46,7 +47,7 @@ MAX_FILE = 25 * 1024 * 1024  # Cloudflare Pages limit
 
 ROOT = Path(__file__).parent
 CACHE = ROOT / ".vendor-cache"
-PINS = ROOT / "vendor-pins.json"
+MANIFEST = ROOT / "vendor-manifest.json"
 OUT = ROOT / "site" / "vendor" / TAG
 
 
@@ -113,12 +114,18 @@ def write(path, data):
     path.write_bytes(data)
 
 
+def check_built(built, expected):
+    wrong = sorted(n for n in built.keys() | expected.keys() if built.get(n) != expected.get(n))
+    if wrong:
+        raise SystemExit(f"{len(wrong)} built file(s) differ from vendor-manifest.json, for example {wrong[:3]}")
+
+
 def build(pin=False):
-    pins = {} if pin else json.loads(PINS.read_text())
+    manifest = {"downloads": {}, "built": {}} if pin else json.loads(MANIFEST.read_text())
     seen = {}
 
     def get(url):
-        data = fetch(url, None if pin else pins[url])
+        data = fetch(url, None if pin else manifest["downloads"][url])
         seen[url] = sha256(data)
         return data
 
@@ -142,7 +149,9 @@ def build(pin=False):
 
     for name in PACKAGES:
         entry = lock["packages"][name]
-        data = fetch(PYODIDE_URL + entry["file_name"], entry["sha256"])  # checksum comes from the pinned lock file
+        data = get(PYODIDE_URL + entry["file_name"])
+        if sha256(data) != entry["sha256"]:
+            raise SystemExit(f"{entry['file_name']} does not match Pyodide's own lock file")
         data = deflate(data)
         entry["sha256"] = sha256(data)  # Pyodide verifies what it loads against this
         write(OUT / "pyodide" / entry["file_name"], data)
@@ -168,9 +177,16 @@ def build(pin=False):
     first_load = [f"stlite/{n}" for n in dict.fromkeys(first_load)]
     first_load += [p.relative_to(OUT).as_posix() for p in sorted([*stlite.glob("wheels/*.whl"), *(OUT / "pyodide").iterdir()])]
     write(OUT / "prefetch.json", json.dumps(first_load).encode())
-    if pin:
-        PINS.write_text(json.dumps(seen, indent=1) + "\n")
     files = [p for p in OUT.rglob("*") if p.is_file()]
+    built = {p.relative_to(OUT).as_posix(): sha256(p.read_bytes()) for p in sorted(files)}
+    if pin:
+        MANIFEST.write_text(json.dumps({"downloads": seen, "built": built}, indent=1) + "\n")
+    else:
+        try:
+            check_built(built, manifest["built"])
+        except SystemExit:
+            shutil.rmtree(OUT.parent)  # never leave unverified files where they could be deployed
+            raise
     print(f"site/vendor/{TAG}: {len(files)} files, {sum(p.stat().st_size for p in files) / 1e6:.1f} MB")
 
 
