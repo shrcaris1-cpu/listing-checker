@@ -1,5 +1,5 @@
 """Describe every column of any CSV. Works without a column mapping. No Streamlit here."""
-from normalize import clean, dates, numbers
+from normalize import clean, dates, incomplete_dates, numbers
 
 PROFILE_COLUMNS = ["column", "type", "missing_%", "distinct", "min", "median", "max", "top_values", "possible_outliers"]
 
@@ -24,9 +24,12 @@ def profile_columns(df, date_format="auto"):
                 if len(far):
                     lines = ", ".join(map(str, far.index[:5]))
                     row["possible_outliers"] = f"{len(far)} (lines {lines}{', ...' if len(far) > 5 else ''})"
-            elif when.notna().mean() >= 0.9:
-                when = when.dropna()
+            elif when.notna().any() and (when.notna() | incomplete_dates(present)).mean() >= 0.9:
+                partial = int((when.isna() & incomplete_dates(present)).sum())
+                when = when.dropna()  # min and max come from full dates only
                 row.update(type="date", min=str(when.min().date()), max=str(when.max().date()))
+                if partial:
+                    row["top_values"] = f"{partial} incomplete date(s)"
             else:
                 counts = present.value_counts()
                 category = len(counts) <= 20 or len(counts) <= len(present) / 2

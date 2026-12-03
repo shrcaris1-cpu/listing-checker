@@ -90,12 +90,40 @@ def numbers(series):
     return pd.to_numeric(series, errors="coerce")
 
 
+# A full date for the ISO reader: 2025-06-17 (also . or space, or 20250617), with an optional time.
+# Without this, pandas reads "2025" as 1 January and "2025-06" as 1 June: a value the file never contained.
+FULL_ISO = r"(?:\d{8}|\d{4}(?:-\d{1,2}-|\.\d{1,2}\.| \d{1,2} )\d{1,2})(?:[T ].*)?"
+
+_M = r"(?:0?[1-9]|1[0-2]|JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)"
+_D = r"(?:0?[1-9]|[12]\d|3[01])"
+_U = r"(?:UNK|UN|UK|NK|XX|\?\?)"  # "unknown" placeholders
+_Y = r"(?:19|20)\d\d"
+INCOMPLETE_DATE = "|".join([
+    _Y,                                   # 2025
+    rf"{_Y}[-/](?:{_M}|{_U})",            # 2025-06, 2025-UNK
+    rf"{_Y}[-/]{_U}[-/](?:{_D}|{_U})",    # 2025-UN-17
+    rf"{_Y}[-/]{_M}[-/]{_U}",             # 2025-06-UN
+    rf"{_Y}---\d\d",                       # 2025---17 (SDTM: month unknown)
+    r"--\d\d(?:-\d\d)?",                   # --06-17 (SDTM: year unknown)
+    rf"(?:{_M}|{_U})[-/ ]{_Y}",           # Jun-2025, 06/2025
+    rf"{_U}[-/ ](?:{_M}|{_U})[-/ ]{_Y}",  # UN-Jun-2025
+    rf"{_D}[-/ ]{_U}[-/ ]{_Y}",           # 17-UNK-2025
+])
+
+
+def incomplete_dates(series):
+    """True where a cell is a date with a part missing or marked unknown."""
+    s = series.astype(str).str.strip().str.upper()
+    return s.str.fullmatch(INCOMPLETE_DATE).fillna(False).astype(bool)
+
+
 def dates(series, date_format="auto"):
     """ISO dates (2025-06-17, with optional time), 17-Jun-2025, and the slash order the user chose, if any.
     Day/month orders that can be confused are never guessed."""
     s = series.astype(str).str.strip()
     # pandas' ISO parser also accepts 2025/06/17, so slashes are kept away from it: they count only when chosen
-    out = pd.to_datetime(s.mask(s.str.contains("/", regex=False), ""), format="ISO8601", errors="coerce", utc=True)
+    full = s.str.fullmatch(FULL_ISO).fillna(False).astype(bool)
+    out = pd.to_datetime(s.where(full, ""), format="ISO8601", errors="coerce", utc=True)
     for fmt in ("%d-%b-%Y", DATE_FORMATS[date_format]):
         left = out.isna() & (s != "")
         if fmt and left.any():
@@ -109,7 +137,8 @@ def slash_dates(series):
 
 
 def _date_like(series):
-    return dates(series).where(~slash_dates(series), pd.Timestamp(0))  # for guessing roles only, never for checks
+    other = slash_dates(series) | incomplete_dates(series)
+    return dates(series).where(~other, pd.Timestamp(0))  # for guessing roles only, never for checks
 
 
 def _mostly(series, parse):

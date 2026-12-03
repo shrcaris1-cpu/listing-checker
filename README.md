@@ -58,6 +58,8 @@ every affected line (header = line 1; blank lines and multi-line cells are count
 - Dates: `YYYY-MM-DD` (optionally with time) or `17-Jun-2025` are always read. `DD/MM/YYYY`, `MM/DD/YYYY` or `YYYY/MM/DD`
   only when chosen under **Date format** (one choice for the whole file, saved in the study profile). Anything else is
   reported as invalid, not guessed.
+- Incomplete dates (`2025`, `2025-06`, `Jun-2025`, `UN-Jun-2025`, `2025---17`) are reported as `incomplete_date` by the date
+  rules and the Date checks breakdown. They are never filled in or compared.
 - Blank, `NA`, `N/A`, `NaN` and `null` count as missing (not in the test-name column).
 - No unit conversion; an unexpected unit means no default range (see `docs/backlog.md`).
 - A row that should exist but does not (for example a test never recorded in long data) is not detected.

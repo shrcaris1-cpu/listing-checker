@@ -152,3 +152,9 @@ saved as JSON in a study profile.
 - **Checksums.** The runtime is not stored in git. `vendor.py` downloads it at build time and compares the SHA-256 of
   every file with `vendor-manifest.json`; one different byte stops the build. A checksum is a fingerprint of a file.
 - **Self-hosting** means visitors' browsers talk to one server instead of several, which also makes the privacy claim simpler.
+
+## 16. Never invent data: incomplete and ambiguous dates
+A parser that is helpful can be wrong silently. pandas reads `2025-06` as 1 June 2025, so a visit "in June" could look
+earlier than a consent signed on 20 June. The checker now accepts only **full** dates for comparisons, reports partial
+ones as `incomplete_date`, and asks the user which order `03/04/2025` is in. Filling in missing parts (imputation) is a
+decision with rules of its own, which a checking tool should leave to people.

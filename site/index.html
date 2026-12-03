@@ -109,7 +109,7 @@ footer { margin-top:4rem; border-top:1px solid var(--line); padding:1.5rem 0 3re
 <li>Check the format and column mapping, adjust the rules and tick the breakdowns.</li>
 <li>Read the findings, download them, and save your study profile.</li>
 </ol>
-<p>Your CSV needs a header line. Dates written <code>2025-06-17</code> or <code>17-Jun-2025</code> are read as they are. For <code>03/04/2025</code> you choose whether the day or the month comes first; it is never guessed. Very large files are slow in a browser; the app warns you above about 500,000 cells (50,000 lines of 10 columns).</p>
+<p>Your CSV needs a header line. Dates written <code>2025-06-17</code> or <code>17-Jun-2025</code> are read as they are. For <code>03/04/2025</code> you choose whether the day or the month comes first; it is never guessed. Incomplete dates such as <code>2025-06</code> are reported, never filled in. Very large files are slow in a browser; the app warns you above about 500,000 cells (50,000 lines of 10 columns).</p>
 
 <h2>FAQ</h2>
 <details><summary>Is my CSV uploaded anywhere?</summary><p>No. The file is processed in your browser and never sent to a server. See the privacy section above for how we tested it.</p></details>

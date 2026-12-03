@@ -9,7 +9,7 @@ from functools import partial
 
 import pandas as pd
 
-from normalize import VISIT_DATE, dates, numbers
+from normalize import VISIT_DATE, dates, incomplete_dates, numbers
 
 BREAKDOWNS = {"profile": "Data profile", "missing": "Missing values", "range": "Range checks",
               "duplicates": "Duplicates", "dates": "Date checks", "custom": "Custom rules",
@@ -91,8 +91,13 @@ def check_unique(long, rules, today, notes, parse):
 
 
 def _invalid_date(rows, parsed, parse):
+    """Findings for cells that are not a full date: incomplete ones and unreadable ones. Neither is ever filled in."""
     chosen = parse.keywords["date_format"]
-    return _invalid(rows, parsed, "date (use YYYY-MM-DD)" if chosen == "auto" else f"date (use {chosen} or YYYY-MM-DD)")
+    partial = incomplete_dates(rows["value"]) & parsed.isna()
+    return [_emit(rows[partial], "incomplete_date",
+                  lambda r: f"{r.test} '{r.value}' is an incomplete date; it is not filled in or compared"),
+            _invalid(rows[~partial], parsed[~partial],
+                     "date (use YYYY-MM-DD)" if chosen == "auto" else f"date (use {chosen} or YYYY-MM-DD)")]
 
 
 def check_date_order(long, rules, today, notes, parse):
@@ -101,7 +106,7 @@ def check_date_order(long, rules, today, notes, parse):
         first, second = rule["left"], rule["right"]
         a, b = long[long["test"] == first], long[long["test"] == second]
         for rows in (a, b):
-            out.append(_invalid_date(rows, parse(rows["value"]), parse))
+            out += _invalid_date(rows, parse(rows["value"]), parse)
         # two date columns sit on the same line; a date held as a long-format test is matched by record
         on = "line" if (a["kind"] == "date").all() and (b["kind"] == "date").all() else "record"
         earlier = a.drop_duplicates(on).set_index(on)["value"]
@@ -115,7 +120,7 @@ def check_date_order(long, rules, today, notes, parse):
 def check_ascending(long, rules, today, notes, parse):
     rows = long[long["test"] == VISIT_DATE]
     when = parse(rows["value"])
-    out = [_invalid_date(rows, when, parse)]
+    out = _invalid_date(rows, when, parse)
     t = rows.assign(when=when)
     t = t[(t["subject"] != "") & t["when"].notna()]
     if t["visit_order"].isna().any():
@@ -136,7 +141,7 @@ def check_no_future(long, rules, today, notes, parse):
     for rule in rules:
         rows = long[long["test"] == rule["target"]]
         when = parse(rows["value"])
-        out.append(_invalid_date(rows, when, parse))
+        out += _invalid_date(rows, when, parse)
         out.append(_emit(rows[when > pd.Timestamp(today)], "future_date",
                          lambda r: f"{r.test} {r.value} is in the future"))
     return out

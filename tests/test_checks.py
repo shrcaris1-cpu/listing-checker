@@ -259,3 +259,48 @@ def test_a_newly_mapped_column_gets_its_default_rules():
     kept, parked, seen, available = carried([], [], None, {**full, "sbp": "keep"})
     kept, parked, *_ = carried(kept, parked, seen, full)
     assert {"required sbp", "range sbp", "comparison dbp < sbp"} <= {study_profile.describe_row(r) for r in kept}
+
+
+# ---- incomplete dates ----
+
+PARTIAL = ["2025", "2025-06", "2025-6", "Jun-2025", "06/2025", "2025-UN-17", "2025-06-UN", "UN-Jun-2025",
+           "UNK-UNK-2025", "17-UNK-2025", "XX/06/2025", "2025---17", "--06-17"]
+FULL = ["2025-06-17", "2025-6-7", "20250617", "2025.06.17", "2025-06-17T09:30", "2025-06-17 09:30", "17-Jun-2025"]
+GARBAGE = ["2025-13", "2025-06-31", "soon", "13/2025", "S01-0001", "0001", "17-06-2025"]
+
+
+@pytest.mark.parametrize("date_format", list(normalize.DATE_FORMATS))
+def test_incomplete_dates_are_never_turned_into_a_day(date_format):
+    values = pd.Series(PARTIAL + GARBAGE)
+    assert normalize.dates(values, date_format).isna().all(), list(values[normalize.dates(values, date_format).notna()])
+    assert normalize.incomplete_dates(pd.Series(PARTIAL)).all()
+    assert not normalize.incomplete_dates(pd.Series(FULL + GARBAGE)).any()
+    assert normalize.dates(pd.Series(FULL)).notna().all()
+
+
+def test_each_incomplete_date_is_one_finding_and_is_not_compared():
+    data = (b"subject,visit,visit_date,consent_date\n"
+            b"1,V1,2025-06,2025-06-20\n"   # read as 1 June this would look earlier than consent
+            b"1,V2,2025-07-01,2025\n"
+            b"2,V1,2030,2025-01-01\n"       # not called a future date either
+            b"3,V1,notadate,2025-01-01\n")
+    found = run(data)
+    got = sorted((f.csv_lines, f.test, f.check, f.value) for f in found.itertuples())
+    assert got == [("2", "visit_date", "incomplete_date", "2025-06"), ("3", "consent_date", "incomplete_date", "2025"),
+                   ("4", "visit_date", "incomplete_date", "2030"), ("5", "visit_date", "invalid_value", "notadate")]
+
+
+def test_columns_with_incomplete_dates_are_still_treated_as_dates():
+    df, _ = normalize.read_table(b"subject,visit,visit_date,onset_date\n1,V1,2025-06-01,2025\n2,V1,2025-06-02,2025-06\n"
+                                 b"3,V1,2025-06-03,2025-06-05\n")
+    assert normalize.guess_mapping(df, "wide")["onset_date"] == "other_date"
+    row = next(r for r in autoprofile.profile_columns(df) if r["column"] == "visit_date")
+    assert row["type"] == "date" and row["top_values"] == ""
+    mixed = pd.DataFrame({"d": ["2025-06-01", "2025-06", "Jun-2025", "2025-06-09"]})
+    row = autoprofile.profile_columns(mixed)[0]
+    assert (row["type"], row["min"], row["max"], row["top_values"]) == ("date", "2025-06-01", "2025-06-09", "2 incomplete date(s)")
+
+
+def test_id_like_values_do_not_become_a_date_column():
+    ids = pd.DataFrame({"code": ["01/2025", "02/2025", "03/2025"]})  # looks partial, but no full date anywhere
+    assert autoprofile.profile_columns(ids)[0]["type"] != "date"
