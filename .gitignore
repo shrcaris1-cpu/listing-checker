@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .wrangler/
+.vendor-cache/
+site/vendor/
+.playwright-mcp/

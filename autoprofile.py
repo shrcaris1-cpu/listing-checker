@@ -4,7 +4,7 @@ from normalize import clean, dates, numbers
 PROFILE_COLUMNS = ["column", "type", "missing_%", "distinct", "min", "median", "max", "top_values", "possible_outliers"]
 
 
-def profile_columns(df):
+def profile_columns(df, date_format="auto"):
     """-> list of dicts (all values text or numbers of one kind per key, so tables display safely)."""
     out = []
     for name in df.columns:
@@ -14,7 +14,7 @@ def profile_columns(df):
         row.update(column=name, type="empty", distinct=int(present.nunique()),
                    **{"missing_%": round(100 * (1 - len(present) / len(s)), 1) if len(s) else 0.0})
         if len(present):
-            x, when = numbers(present), dates(present)
+            x, when = numbers(present), dates(present, date_format)
             if x.notna().mean() >= 0.9:
                 x = x[x.abs() != float("inf")].dropna()
                 row.update(type="number", min=f"{x.min():g}", median=f"{x.median():g}", max=f"{x.max():g}")

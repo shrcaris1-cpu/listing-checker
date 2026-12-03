@@ -6,20 +6,37 @@
 <title>Data Listing Checker (runs in your browser)</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/stlite.css">
+<link rel="stylesheet" href="../vendor/s1.13.0-p314.0.3-r1/stlite/stlite.css">
 <style>
   body { margin: 0; font-family: system-ui, sans-serif; }
-  #loading { max-width: 36rem; margin: 20vh auto; padding: 0 1rem; text-align: center; color: #555; }
-  @media (prefers-color-scheme: dark) { body { background: #0e1117; } #loading { color: #aaa; } }
+  #loading { position: fixed; inset: 0; z-index: 1000000; overflow: auto; padding: 18vh 1rem; background: #fff; color: #444; }
+  #loading > * { max-width: 26rem; margin-left: auto; margin-right: auto; }
+  #steps li { margin: .5rem 0; color: #999; list-style: "\25CB\00A0\00A0"; }
+  #steps li.now { color: inherit; font-weight: 600; list-style: "\25B6\00A0\00A0"; }
+  #steps li.done { color: inherit; list-style: "\2713\00A0\00A0"; }
+  @media (prefers-color-scheme: dark) { body, #loading { background: #0e1117; color: #ccc; } #steps li { color: #666; } }
 </style>
 </head>
 <body>
-<div id="root"><div id="loading"><h1>Loading the checker&hellip;</h1>
-<p>Starting the Python engine can take about a minute. It runs entirely in your browser; your file is never uploaded.</p>
-<noscript><p>This tool needs JavaScript. <a href="../">Back to the overview</a>.</p></noscript></div></div>
+<div id="loading">
+  <h1>Loading the checker&hellip;</h1>
+  <ol id="steps" aria-live="polite">
+    <li class="now">Downloading Python&hellip;</li>
+    <li>Loading pandas and other packages&hellip;</li>
+    <li>Starting the app&hellip;</li>
+    <li>Checking the demo data&hellip;</li>
+  </ol>
+  <p id="note">The first visit takes longer than later ones. Everything runs in your browser; your file is never uploaded.</p>
+  <noscript><p>This tool needs JavaScript. <a href="../">Back to the overview</a>.</p></noscript>
+</div>
+<div id="root"></div>
 <script type="module">
-  import { mount } from "https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build/stlite.js";
-  mount({
+  import { mount } from "../vendor/s1.13.0-p314.0.3-r1/stlite/stlite.js";
+  // Everything comes from this site: no CDN, no package index.
+  const runtime = new URL("../vendor/s1.13.0-p314.0.3-r1/", location.href).href;
+  const app = mount({
+    pyodideUrl: runtime + "pyodide/pyodide.mjs",
+    disableProgressToasts: true,
     entrypoint: "app.py",
     requirements: ["pandas", "jinja2"],
     files: {
@@ -36,6 +53,23 @@
     },
     streamlitConfig: { "client.toolbarMode": "minimal", "browser.gatherUsageStats": false },
   }, document.getElementById("root"));
+
+  const loading = document.getElementById("loading");
+  const steps = document.querySelectorAll("#steps li");
+  function step(current) {
+    steps.forEach((li, i) => li.className = i < current ? "done" : i === current ? "now" : "");
+  }
+  // stlite's own progress messages, mapped to our steps
+  const messages = { "Installing packages.": 1, "Loading streamlit package.": 2, "Booting up the Streamlit server.": 3 };
+  const root = document.getElementById("root");
+  const done = () => { loading.remove(); watcher.disconnect(); };
+  const watcher = new MutationObserver(() => { if (root.querySelector("h1, [data-testid=stException]")) done(); });
+  watcher.observe(root, { childList: true, subtree: true });
+  app._kernel.addEventListener("loadProgress", (e) => { if (e.detail in messages) step(messages[e.detail]); });
+  app._kernel.addEventListener("loadFinished", () => setTimeout(done, 60000)); // never stay stuck over the app
+  app._kernel.addEventListener("loadError", () => {
+    document.getElementById("note").textContent = "Loading failed. Check your connection and reload the page.";
+  });
 </script>
 </body>
 </html>

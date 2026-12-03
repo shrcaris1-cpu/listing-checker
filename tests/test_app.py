@@ -97,3 +97,32 @@ def test_large_file_warning(cells, warned):
     st.cache_data.clear()
     at = AppTest.from_string(script, default_timeout=60).run()
     assert not at.exception and any("Large file" in w.value for w in at.warning) == warned
+
+
+def removed(at):
+    return [w.value for w in at.warning if "Rules removed" in w.value]
+
+
+def test_rules_are_carried_across_a_mapping_change_and_the_user_is_told():
+    at = start()
+    assert metrics(at)[2] == "15" and not removed(at)
+    at.radio[0].set_value("long").run()  # wide file read as long: unusable mapping, rules left alone
+    assert not at.exception and not removed(at)
+    at.radio[0].set_value("wide").run()
+    assert not at.exception and metrics(at)[2] == "15" and not removed(at)
+
+
+def test_date_format_choice_is_offered_and_defaults_to_auto():
+    at = start()
+    choice = next(s for s in at.selectbox if s.label == "Date format")
+    assert choice.value == "auto"
+    choice.set_value("DD/MM/YYYY").run()
+    assert not at.exception and metrics(at)[2] == "15"  # ISO dates are still read
+
+
+def test_the_chart_is_drawn_only_when_asked():
+    at = start()
+    toggle = next(t for t in at.toggle if t.label == "Show chart")
+    assert toggle.value is False and not at.get("vega_lite_chart")
+    toggle.set_value(True).run()
+    assert not at.exception and at.get("vega_lite_chart")

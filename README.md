@@ -7,7 +7,8 @@ Profile and check any clinical-style CSV, **wide** (one column per measurement) 
 ## Privacy
 
 - Online, the app runs **entirely in your browser** (Streamlit compiled to WebAssembly with [stlite](https://github.com/whitphx/stlite)). There is no server and no upload.
-- The page downloads Python tooling from public CDNs (jsDelivr, PyPI) when it loads. That is code coming to you, not your data going out.
+- The Python tooling is hosted on the same site (`vendor.py` fetches and checksum-verifies it at build time), so the page asks
+  no third-party server for anything. That is code coming to you, not your data going out.
 - Tested: after uploading a file **nothing is sent to any server**. The only attempts are to `stlite.invalid`, a name that cannot
   resolve (used internally by the download buttons). Method and evidence: [docs/privacy-check.md](docs/privacy-check.md).
 - **Synthetic or de-identified data only.** Running in a browser does not make real patient data safe to use here.
@@ -54,7 +55,9 @@ every affected line (header = line 1; blank lines and multi-line cells are count
 
 ## Limits
 
-- Dates: `YYYY-MM-DD` (optionally with time) or `17-Jun-2025`. Other styles are reported as invalid, not guessed.
+- Dates: `YYYY-MM-DD` (optionally with time) or `17-Jun-2025` are always read. `DD/MM/YYYY`, `MM/DD/YYYY` or `YYYY/MM/DD`
+  only when chosen under **Date format** (one choice for the whole file, saved in the study profile). Anything else is
+  reported as invalid, not guessed.
 - Blank, `NA`, `N/A`, `NaN` and `null` count as missing (not in the test-name column).
 - No unit conversion; an unexpected unit means no default range (see `docs/backlog.md`).
 - A row that should exist but does not (for example a test never recorded in long data) is not detected.
@@ -72,7 +75,9 @@ python -m pytest -q
 
 ## Website (static, hosted on Cloudflare Pages)
 
-`site/` is the whole website: `index.html` (landing page), `app/` (the stlite app) and the SEO files.
+`site/` is the whole website: `index.html` (landing page), `app/` (the stlite app), `vendor/` (the browser runtime) and the SEO files.
+`site/vendor/` is not in git. `python vendor.py` downloads it, checks every file against `vendor-pins.json` and leaves out
+stlite's unused chart and map libraries (`UNUSED` in that file). Run it once before previewing locally.
 `site/app/` holds copies of the Python files, demo CSVs and example profiles (the list is in `build_site.py`), made by a script, never by hand:
 
 ```bash
@@ -84,7 +89,7 @@ Deploy (Cloudflare Pages Direct Upload; the project is not linked to GitHub):
 
 ```bash
 npx wrangler@4.170.0 login    # once; approve in the browser
-./deploy.sh                   # rebuilds site/app, runs the tests, uploads site/
+./deploy.sh                   # fetches site/vendor, rebuilds site/app, runs the tests, uploads site/
 ```
 
 ## Screenshot

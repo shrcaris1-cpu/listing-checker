@@ -6,6 +6,7 @@ cd "$(dirname "$0")"
 W="npx --yes wrangler@4.170.0"
 # --force is needed only to CREATE the project as classic Pages (not Workers); later deploys go to Pages without it.
 
+.venv/bin/python vendor.py              # browser runtime into site/vendor/ (cached, checksums verified)
 .venv/bin/python build_site.py          # refresh site/app/ copies
 .venv/bin/python -m pytest -q           # never ship failing tests
 projects=$($W pages project list)      # captured first: grep -q on a live pipe can fail under pipefail

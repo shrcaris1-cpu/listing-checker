@@ -1,6 +1,7 @@
 {
   "version": 1,
   "format": "long",
+  "date_format": "auto",
   "mapping": {
     "USUBJID": "subject",
     "SITEID": "site",

@@ -1,6 +1,7 @@
 {
   "version": 1,
   "format": "wide",
+  "date_format": "auto",
   "mapping": {
     "subject_id": "subject",
     "site": "site",

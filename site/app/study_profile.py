@@ -2,7 +2,7 @@
 import json
 
 from checks import BREAKDOWNS, CHECKS, IDENTIFIERS, OPERATORS, UNIQUE_COLUMNS
-from normalize import ROLES, VISIT_DATE, key
+from normalize import DATE_FORMATS, ROLES, VISIT_DATE, key
 
 VERSION = 1
 EDITOR_COLUMNS = ["type", "target", "op", "other", "min", "max", "values"]
@@ -85,6 +85,43 @@ def rules_to_rows(rules):
     return rows
 
 
+# ---- keeping the user's rules when the column mapping changes (works on editor rows, so half-typed rows survive) ----
+
+def available_names(long, mapping):
+    """Tests and identifiers a rule can point at with this mapping."""
+    return set(long["test"]) | ({"subject", "site", "visit", "date"} & set(mapping.values()))
+
+
+def row_names(row):
+    kind = _text(row.get("type"))
+    if kind == "ascending":
+        return {VISIT_DATE, "subject"}
+    if kind == "unique":
+        return {v.strip() for v in _text(row.get("values")).split(",") if v.strip()} - {"test"}
+    return {_text(row.get("target")), _text(row.get("other"))} - {""}
+
+
+def describe_row(row):
+    parts = [_text(row.get(k)) for k in ("type", "target", "op", "other", "values")]
+    return " ".join(p for p in parts if p)
+
+
+def carry_rows(rows, parked, seen, available, defaults):
+    """After a mapping change. -> (rows to use, rows set aside because a name they use is gone, names seen so far).
+
+    Set-aside rows come back when the name does. Default rules are added only for names never seen before,
+    so a rule the user deleted is not brought back.
+    """
+    gone, new = seen - available, available - seen
+    kept, set_aside = [], []
+    for row in [*rows, *parked]:
+        (set_aside if row_names(row) & gone else kept).append(row)
+    have = {describe_row(r) for r in kept}
+    kept += [r for r in rules_to_rows(defaults)
+             if row_names(r) & new and row_names(r) <= available and describe_row(r) not in have]
+    return kept, set_aside, seen | available
+
+
 def rows_to_rules(rows):
     """Editor rows -> (rules, problems). Incomplete rows are left out and explained."""
     rules, problems = [], []
@@ -149,8 +186,8 @@ def validate_rule(rule):
                  "list the allowed values")
 
 
-def make(fmt, mapping, rules, breakdowns):
-    return {"version": VERSION, "format": fmt, "mapping": dict(mapping), "rules": list(rules),
+def make(fmt, mapping, rules, breakdowns, date_format="auto"):
+    return {"version": VERSION, "format": fmt, "date_format": date_format, "mapping": dict(mapping), "rules": list(rules),
             "breakdowns": [b for b in BREAKDOWNS if b in breakdowns]}
 
 
@@ -168,6 +205,9 @@ def loads(text):
         raise ProfileError(f"Not a version {VERSION} study profile.")
     if data.get("format") not in ("wide", "long"):
         raise ProfileError("'format' must be 'wide' or 'long'.")
+    data.setdefault("date_format", "auto")  # profiles saved before this choice existed
+    if data["date_format"] not in list(DATE_FORMATS):
+        raise ProfileError(f"'date_format' must be one of: {', '.join(DATE_FORMATS)}.")
     mapping = data.get("mapping")
     if not isinstance(mapping, dict) or not all(r in ROLES for r in mapping.values()):
         raise ProfileError("'mapping' must give each column a known role.")
@@ -179,4 +219,4 @@ def loads(text):
     breakdowns = data.get("breakdowns")
     if not isinstance(breakdowns, list) or not all(b in list(BREAKDOWNS) for b in breakdowns):
         raise ProfileError("'breakdowns' must list known breakdown names.")
-    return {k: data[k] for k in ("version", "format", "mapping", "rules", "breakdowns")}
+    return {k: data[k] for k in ("version", "format", "date_format", "mapping", "rules", "breakdowns")}

@@ -165,3 +165,97 @@ def test_allowed_values_ranges_and_missing_tokens():
     found = checks.run_checks(long, rules, ALL, TODAY)[0]
     assert keys(found) == [["B", "V1", "sbp", "out_of_range", "69"], ["C", "V1", "sbp", "missing_value", ""],
                            ["C", "V1", "site", "not_allowed", "S9"]]
+
+
+# ---- date format choice ----
+
+DATED = b"subject,visit,visit_date,consent_date\n1,V1,03/04/2025,02/04/2025\n2,V1,25/04/2025,02/04/2025\n"
+
+
+def dated(date_format, data=DATED):
+    df, _ = normalize.read_table(data)
+    mapping = normalize.guess_mapping(df, "wide")
+    assert mapping["visit_date"] == "date" and mapping["consent_date"] == "other_date"  # guessed even with slashes
+    long = normalize.normalize(df, "wide", mapping)
+    rules = [{"type": "date_order", "left": "consent_date", "right": "visit_date"}]
+    return checks.run_checks(long, rules, ALL, TODAY, date_format)[0]
+
+
+def test_slash_dates_are_never_guessed():
+    found = dated("auto")
+    assert set(found["check"]) == {"invalid_value"} and len(found) == 4
+
+
+@pytest.mark.parametrize("date_format,expected", [
+    ("DD/MM/YYYY", []),  # 3 April and 25 April, both after consent on 2 April
+    ("MM/DD/YYYY", [("invalid_value", "25/04/2025")]),  # there is no month 25: said, not silently swapped
+])
+def test_the_chosen_date_order_is_applied(date_format, expected):
+    assert [(f.check, f.value) for f in dated(date_format).itertuples()] == expected
+
+
+def test_month_first_and_day_first_give_different_answers():
+    data = b"subject,visit,visit_date,consent_date\n1,V1,03/04/2025,04/03/2025\n"
+    assert dated("DD/MM/YYYY", data).empty  # consent 4 March, visit 3 April
+    assert list(dated("MM/DD/YYYY", data)["check"]) == ["date_order"]  # consent 3 April, visit 4 March
+
+
+@pytest.mark.parametrize("date_format,good,bad", [
+    ("auto", ["2025-06-17", "17-Jun-2025", "2025-06-17T09:30"], ["17/06/2025", "06/17/2025", "17/06/25", "2025/06/17"]),
+    ("DD/MM/YYYY", ["17/06/2025", "7/6/2025", "2025-06-17"], ["06/17/2025", "17/06/25", "31/02/2025", "2025/06/17"]),
+    ("MM/DD/YYYY", ["06/17/2025", "17-Jun-2025"], ["17/06/2025", "06/17/25"]),
+    ("YYYY/MM/DD", ["2025/06/17", "2025-06-17"], ["17/06/2025", "2025/17/06"]),
+])
+def test_date_parsing_per_format(date_format, good, bad):
+    parsed = normalize.dates(pd.Series(good + bad), date_format)
+    assert parsed[:len(good)].notna().all() and parsed[len(good):].isna().all(), list(parsed)
+
+
+def test_date_format_is_saved_in_the_profile():
+    saved = study_profile.make("wide", {"a": "date"}, [], ["dates"], "MM/DD/YYYY")
+    assert study_profile.loads(study_profile.dumps(saved))["date_format"] == "MM/DD/YYYY"
+    old = {k: v for k, v in saved.items() if k != "date_format"}
+    assert study_profile.loads(study_profile.dumps(old))["date_format"] == "auto"
+    for wrong in ("DD-MM", ["auto"], None):
+        with pytest.raises(study_profile.ProfileError):
+            study_profile.loads(study_profile.dumps({**saved, "date_format": wrong}))
+
+
+# ---- rules survive mapping changes ----
+
+def carried(rows, parked, seen, mapping):
+    df, _ = normalize.read_table((ROOT / "data" / "demo_vitals.csv").read_bytes())
+    long = normalize.normalize(df, "wide", mapping)
+    available = study_profile.available_names(long, mapping)
+    return (*study_profile.carry_rows(rows, parked, seen if seen is not None else available, available,
+                                      study_profile.default_rules(long)[0]), available)
+
+
+def test_rules_survive_a_mapping_change_and_only_those_for_removed_columns_go():
+    df, _ = normalize.read_table((ROOT / "data" / "demo_vitals.csv").read_bytes())
+    full = normalize.guess_mapping(df, "wide")
+    long = normalize.normalize(df, "wide", full)
+    rows = study_profile.rules_to_rows(study_profile.default_rules(long)[0])
+    sbp_range = next(r for r in rows if r["type"] == "range" and r["target"] == "sbp")
+    sbp_range["min"] = 90  # an edit
+    rows.remove(next(r for r in rows if r["type"] == "required" and r["target"] == "weight_kg"))  # a deletion
+    rows.append({**dict.fromkeys(study_profile.EDITOR_COLUMNS), "type": "allowed", "target": "site"})  # half typed
+    seen = study_profile.available_names(long, full)
+
+    without = {**full, "heart_rate": "ignore"}
+    kept, parked, seen, _ = carried(rows, [], seen, without)
+    assert {study_profile.describe_row(r) for r in parked} == {"required heart_rate", "range heart_rate"}
+    assert len(kept) == len(rows) - 2 and sbp_range in kept and any(r["type"] == "allowed" for r in kept)
+
+    back, parked, seen, _ = carried(kept, parked, seen, full)
+    assert not parked and sorted(map(study_profile.describe_row, back)) == sorted(map(study_profile.describe_row, rows))
+    assert "required weight_kg" not in map(study_profile.describe_row, back)  # stays deleted
+    assert next(r for r in back if r["type"] == "range" and r["target"] == "sbp")["min"] == 90
+
+
+def test_a_newly_mapped_column_gets_its_default_rules():
+    df, _ = normalize.read_table((ROOT / "data" / "demo_vitals.csv").read_bytes())
+    full = normalize.guess_mapping(df, "wide")
+    kept, parked, seen, available = carried([], [], None, {**full, "sbp": "keep"})
+    kept, parked, *_ = carried(kept, parked, seen, full)
+    assert {"required sbp", "range sbp", "comparison dbp < sbp"} <= {study_profile.describe_row(r) for r in kept}

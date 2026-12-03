@@ -5,6 +5,7 @@ Only the rules whose breakdown is ticked run. One finding per problem: rows that
 problem for a subject + visit are grouped, and ALL their CSV lines are listed.
 """
 from datetime import date
+from functools import partial
 
 import pandas as pd
 
@@ -33,7 +34,7 @@ def _invalid(rows, parsed, kind):
     return _emit(bad, "invalid_value", lambda r: f"{r.test} '{r.value}' is not a valid {kind}")
 
 
-def check_required(long, rules, today, notes):
+def check_required(long, rules, today, notes, parse):
     out = []
     for rule in rules:
         target = rule["target"]
@@ -46,7 +47,7 @@ def check_required(long, rules, today, notes):
     return out
 
 
-def check_range(long, rules, today, notes):
+def check_range(long, rules, today, notes, parse):
     out = []
     for rule in rules:
         rows = long[long["test"] == rule["target"]]
@@ -63,7 +64,7 @@ def check_range(long, rules, today, notes):
     return out
 
 
-def check_unique(long, rules, today, notes):
+def check_unique(long, rules, today, notes, parse):
     out = []
     base = long[long["kind"] == "value"]  # date columns repeat on every line of long data
     if base.empty:
@@ -89,27 +90,33 @@ def check_unique(long, rules, today, notes):
     return out
 
 
-def check_date_order(long, rules, today, notes):
+def _invalid_date(rows, parsed, parse):
+    chosen = parse.keywords["date_format"]
+    return _invalid(rows, parsed, "date (use YYYY-MM-DD)" if chosen == "auto" else f"date (use {chosen} or YYYY-MM-DD)")
+
+
+def check_date_order(long, rules, today, notes, parse):
     out = []
     for rule in rules:
         first, second = rule["left"], rule["right"]
         a, b = long[long["test"] == first], long[long["test"] == second]
         for rows in (a, b):
-            out.append(_invalid(rows, dates(rows["value"]), "date (use YYYY-MM-DD)"))
+            out.append(_invalid_date(rows, parse(rows["value"]), parse))
         # two date columns sit on the same line; a date held as a long-format test is matched by record
         on = "line" if (a["kind"] == "date").all() and (b["kind"] == "date").all() else "record"
         earlier = a.drop_duplicates(on).set_index(on)["value"]
         paired = b.assign(other=b[on].map(earlier))
         paired = paired[paired["other"].notna()]
-        bad = paired[dates(paired["value"]) < dates(paired["other"])]
+        bad = paired[parse(paired["value"]) < parse(paired["other"])]
         out.append(_emit(bad, "date_order", lambda r: f"{second} {r.value} is before {first} {r.other}"))
     return out
 
 
-def check_ascending(long, rules, today, notes):
+def check_ascending(long, rules, today, notes, parse):
     rows = long[long["test"] == VISIT_DATE]
-    out = [_invalid(rows, dates(rows["value"]), "date (use YYYY-MM-DD)")]
-    t = rows.assign(when=dates(rows["value"]))
+    when = parse(rows["value"])
+    out = [_invalid_date(rows, when, parse)]
+    t = rows.assign(when=when)
     t = t[(t["subject"] != "") & t["when"].notna()]
     if t["visit_order"].isna().any():
         notes.append("Visit order: some visits have no visit number or digits in their label, "
@@ -124,18 +131,18 @@ def check_ascending(long, rules, today, notes):
     return out
 
 
-def check_no_future(long, rules, today, notes):
+def check_no_future(long, rules, today, notes, parse):
     out = []
     for rule in rules:
         rows = long[long["test"] == rule["target"]]
-        when = dates(rows["value"])
-        out.append(_invalid(rows, when, "date (use YYYY-MM-DD)"))
+        when = parse(rows["value"])
+        out.append(_invalid_date(rows, when, parse))
         out.append(_emit(rows[when > pd.Timestamp(today)], "future_date",
                          lambda r: f"{r.test} {r.value} is in the future"))
     return out
 
 
-def check_allowed(long, rules, today, notes):
+def check_allowed(long, rules, today, notes, parse):
     out = []
     for rule in rules:
         target, allowed = rule["target"], [str(v).strip() for v in rule["values"]]
@@ -149,7 +156,7 @@ def check_allowed(long, rules, today, notes):
     return out
 
 
-def check_comparison(long, rules, today, notes):
+def check_comparison(long, rules, today, notes, parse):
     out = []
     for rule in rules:
         left, op, right = rule["left"], rule["op"], rule["right"]
@@ -201,9 +208,10 @@ def rule_names(rule):
     return [rule["target"]]
 
 
-def run_checks(long, rules, breakdowns, today=None):
+def run_checks(long, rules, breakdowns, today=None, date_format="auto"):
     """-> (findings DataFrame with FINDING_COLUMNS, notes). Rules whose columns are absent are skipped and noted."""
     today = today or date.today()
+    parse = partial(dates, date_format=date_format)
     notes, raw = [], []
     available = set(long["test"]) | {c for c in IDENTIFIERS + ["date"] if (long[c] != "").any()}
     for kind, (breakdown, check) in CHECKS.items():
@@ -217,7 +225,7 @@ def run_checks(long, rules, breakdowns, today=None):
             else:
                 usable.append(rule)
         if usable:
-            raw += check(long, usable, today, notes)
+            raw += check(long, usable, today, notes, parse)
     raw = [r for r in raw if not r.empty]
     if not raw:
         return pd.DataFrame(columns=FINDING_COLUMNS), notes

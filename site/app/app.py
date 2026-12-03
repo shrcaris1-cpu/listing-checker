@@ -36,13 +36,14 @@ def to_long(data, fmt, mapping_json):
 
 
 @st.cache_data
-def find(data, fmt, mapping_json, rules_json, chosen):
-    return checks.run_checks(to_long(data, fmt, mapping_json), json.loads(rules_json), set(chosen))
+def find(data, fmt, mapping_json, rules_json, chosen, date_format):
+    return checks.run_checks(to_long(data, fmt, mapping_json), json.loads(rules_json), set(chosen),
+                             date_format=date_format)
 
 
 @st.cache_data
-def describe(data):
-    return pd.DataFrame(autoprofile.profile_columns(read(data)[0]), columns=autoprofile.PROFILE_COLUMNS)
+def describe(data, date_format):
+    return pd.DataFrame(autoprofile.profile_columns(read(data)[0], date_format), columns=autoprofile.PROFILE_COLUMNS)
 
 
 st.set_page_config(page_title="Data Listing Checker", layout="wide")
@@ -111,23 +112,57 @@ with st.expander("1. Format and column mapping", expanded=True):
     problems = normalize.mapping_problems(fmt, mapping)
     for problem in problems:
         st.error(esc(problem))
+    order = list(normalize.DATE_FORMATS)
+    date_format = st.selectbox(
+        "Date format", order, index=order.index(profile["date_format"] if profile else "auto"), key=f"dates-{source}",
+        format_func=lambda f: "Auto: only 2025-06-17 or 17-Jun-2025" if f == "auto" else f,
+        help="Applies to every date column. 2025-06-17 and 17-Jun-2025 are always read. "
+             "03/04/2025 is read only when you say which part is the day.")
+slash = [c for c, r in mapping.items() if r in ("date", "other_date") and normalize.slash_dates(df[c]).any()]
+# fixed placeholders: a message that appears above a panel must not shift it, or Streamlit closes the panel
+date_note, rules_note = st.empty(), st.empty()
+if slash and date_format == "auto":
+    date_note.warning(f"Dates written with slashes in: {esc(', '.join(slash))}. Day and month cannot be told apart safely, "
+               "so they are reported as invalid. Choose the 'Date format' under '1. Format and column mapping'.")
 
 mapping_json = json.dumps(mapping)
 long = to_long(data, fmt, mapping_json) if not problems else pd.DataFrame(columns=normalize.LONG_COLUMNS)
 
+# Rules live in session state so that they survive mapping changes. A new file or profile starts again.
+defaults, rule_warnings = study_profile.default_rules(long)
+available = study_profile.available_names(long, mapping)
+signature = digest(fmt, mapping)
+state = st.session_state.get("rules-state")
+if state is None or state["source"] != source:
+    rows = study_profile.rules_to_rows(profile["rules"] if profile else defaults)
+    state = {"source": source, "signature": None if problems else signature, "rows": rows, "now": rows,
+             "parked": [], "seen": set() if problems else available, "names": list(long["test"].unique()), "revision": 0}
+    if profile and problems:
+        state["seen"] = None  # decided at the first usable mapping, without adding defaults to the profile's rules
+    st.session_state["rules-state"] = state
+elif state["signature"] != signature and not problems:
+    seen = available if state["seen"] is None else state["seen"]
+    rows, parked, seen = study_profile.carry_rows(state["now"], state["parked"], seen, available, defaults)
+    state.update(signature=signature, rows=rows, now=rows, parked=parked, seen=seen,
+                 names=list(long["test"].unique()), revision=state["revision"] + 1)
+if state["parked"]:
+    gone = "; ".join(study_profile.describe_row(r) for r in state["parked"])
+    rules_note.warning(f"Rules removed because their column or test is no longer mapped: {esc(gone)}. "
+               "They come back if you map it again.")
+
 with st.expander("2. Rules", expanded=False):
-    start, rule_warnings = (profile["rules"], []) if profile else study_profile.default_rules(long)
-    for message in rule_warnings:
+    for message in [] if profile else rule_warnings:
         st.warning(esc(message))
-    frame = pd.DataFrame(study_profile.rules_to_rows(start), columns=study_profile.EDITOR_COLUMNS)
+    frame = pd.DataFrame(state["rows"], columns=study_profile.EDITOR_COLUMNS)
     frame = frame.astype({"min": "float", "max": "float"})
-    names = list(dict.fromkeys(list(long["test"].unique()) + checks.IDENTIFIERS
+    names = list(dict.fromkeys(state["names"] + checks.IDENTIFIERS
                                + [n for n in frame[["target", "other"]].to_numpy().ravel()
                                   if isinstance(n, str) and n]))  # newer pandas leaves blanks as NaN
-    st.caption("Edit, add (bottom line) or delete rules. Changing the file or the column mapping resets them: "
-               "save a profile to keep your work. 'values' holds allowed values, or the key columns of a unique rule.")
+    st.caption("Edit, add (bottom line) or delete rules. They are kept when you change the column mapping; a new file "
+               "starts again, so save a profile to keep your work. "
+               "'values' holds allowed values, or the key columns of a unique rule.")
     edited = st.data_editor(
-        frame, num_rows="dynamic", hide_index=True, key=f"rules-{digest(source, fmt, mapping)}",
+        frame, num_rows="dynamic", hide_index=True, key=f"rules-{source}-{state['revision']}",
         column_config={
             "type": st.column_config.SelectboxColumn("type", options=list(checks.CHECKS), required=True),
             "target": st.column_config.SelectboxColumn("column / test", options=names),
@@ -135,7 +170,8 @@ with st.expander("2. Rules", expanded=False):
             "other": st.column_config.SelectboxColumn("compared with / after", options=names),
             "min": st.column_config.NumberColumn("min"), "max": st.column_config.NumberColumn("max"),
             "values": st.column_config.TextColumn("values (comma separated)")})
-    rules, rule_problems = study_profile.rows_to_rules(edited.to_dict("records"))
+    state["now"] = edited.to_dict("records")
+    rules, rule_problems = study_profile.rows_to_rules(state["now"])
     for problem in rule_problems:
         st.warning(esc(problem))
     st.caption("date_order: 'column / test' must not be later than 'compared with / after'.")
@@ -146,7 +182,7 @@ boxes = st.columns(3)
 chosen = [name for i, (name, label) in enumerate(checks.BREAKDOWNS.items())
           if boxes[i % 3].checkbox(label, value=name in default_on, key=f"breakdown-{name}-{source}")]
 
-save_slot.download_button("Save profile (JSON)", study_profile.dumps(study_profile.make(fmt, mapping, rules, chosen)),
+save_slot.download_button("Save profile (JSON)", study_profile.dumps(study_profile.make(fmt, mapping, rules, chosen, date_format)),
                           "study-profile.json", "application/json")
 
 st.header("4. Results")
@@ -157,7 +193,7 @@ if problems:
     findings, notes = pd.DataFrame(columns=checks.FINDING_COLUMNS), []
     st.info("Fix the column mapping above to run the checks.")
 else:
-    findings, notes = find(data, fmt, mapping_json, json.dumps(rules), tuple(chosen))
+    findings, notes = find(data, fmt, mapping_json, json.dumps(rules), tuple(chosen), date_format)
 
 c1, c2, c3 = st.columns(3)
 c1.metric("CSV rows", len(df))
@@ -187,7 +223,7 @@ elif not problems:
 
 if "profile" in chosen:
     st.subheader("Data profile")
-    st.dataframe(describe(data), hide_index=True, width="stretch")
+    st.dataframe(describe(data, date_format), hide_index=True, width="stretch")
     st.caption("'Possible outliers' lie more than 1.5 × the interquartile range outside the middle half. "
                "They are a hint to look, not errors, and are not counted as findings.")
 
@@ -248,7 +284,7 @@ if "charts" in chosen:
     values = long[long["kind"] == "value"]
     if values.empty:
         st.info("Mark measurement columns (wide) or test and value columns (long) to see charts.")
-    else:
+    elif st.toggle("Show chart", key="show-chart"):  # off until asked: drawing it slows the first load
         test = st.selectbox("Column / test", list(values["test"].unique()), key=f"chart-{digest(source, mapping)}")
         present = values.loc[(values["test"] == test) & (values["value"] != ""), "value"]
         x = normalize.numbers(present)

@@ -97,7 +97,7 @@ footer { margin-top:4rem; border-top:1px solid var(--line); padding:1.5rem 0 3re
 <h2>Privacy: your file stays on your device</h2>
 <div class="privacy">
 <p>The checker is a Python program that runs <strong>inside your browser</strong> (using WebAssembly). There is no server that receives your file, and nothing is uploaded. When you choose a file, it is read by the page on your own computer.</p>
-<p>The page does download the tools it needs (the Python engine and libraries) from public software servers when it loads. That is code coming <em>to</em> you; none of your data goes <em>out</em>. We tested this: after uploading a file, nothing was sent to any server. (The page does try a placeholder address that cannot exist, used internally for its download buttons; those attempts fail without leaving a connection.) <a href="https://github.com/uragor000-droid/listing-checker/blob/main/docs/privacy-check.md">Read the test and its evidence</a>.</p>
+<p>The tools it needs (the Python engine and libraries) are downloaded from this same site, not from other companies&rsquo; servers. That is code coming <em>to</em> you; none of your data goes <em>out</em>. We tested this: after uploading a file, nothing was sent to any server. (The page does try a placeholder address that cannot exist, used internally for its download buttons; those attempts fail without leaving a connection.) <a href="https://github.com/uragor000-droid/listing-checker/blob/main/docs/privacy-check.md">Read the test and its evidence</a>.</p>
 <p>Even so, only use <strong>synthetic or de-identified data</strong>. Running in the browser does not make real patient data safe to use here.</p>
 </div>
 
@@ -108,12 +108,12 @@ footer { margin-top:4rem; border-top:1px solid var(--line); padding:1.5rem 0 3re
 <li>Check the format and column mapping, adjust the rules and tick the breakdowns.</li>
 <li>Read the findings, download them, and save your study profile.</li>
 </ol>
-<p>Your CSV needs a header line. Dates must be written <code>YYYY-MM-DD</code> (or like <code>17-Jun-2025</code>). Very large files are slow in a browser; the app warns you above about 500,000 cells (50,000 lines of 10 columns).</p>
+<p>Your CSV needs a header line. Dates written <code>2025-06-17</code> or <code>17-Jun-2025</code> are read as they are. For <code>03/04/2025</code> you choose whether the day or the month comes first; it is never guessed. Very large files are slow in a browser; the app warns you above about 500,000 cells (50,000 lines of 10 columns).</p>
 
 <h2>FAQ</h2>
 <details><summary>Is my CSV uploaded anywhere?</summary><p>No. The file is processed in your browser and never sent to a server. See the privacy section above for how we tested it.</p></details>
 <details><summary>Can I use real patient data?</summary><p>No. Use synthetic or de-identified data only. This is a free tool, not validated or certified software, and it does not replace your organisation&rsquo;s data-handling rules.</p></details>
-<details><summary>Why does it take a while to open?</summary><p>A Python engine and data libraries have to be downloaded and started inside your browser. In our tests this took 40 to 55 seconds on a modest laptop; it depends on your computer and connection.</p></details>
+<details><summary>Why does it take a while to open?</summary><p>A Python engine and data libraries have to be downloaded and started inside your browser. On a modest laptop the first visit can take most of a minute; later visits are quicker. It depends on your computer and connection.</p></details>
 <details><summary>Does it work offline?</summary><p>Not on the first visit, because the engine has to be downloaded. There is also a version you can run on your own computer; see the README on GitHub.</p></details>
 <details><summary>Can I change the limits and rules?</summary><p>Yes. Every suggested rule can be edited, removed or added to in the app, and saved in a study profile file on your computer.</p></details>
 <details><summary>Does it work with my column names?</summary><p>Any names work, because you choose what each column means. Common names are guessed for you. Units are not converted: if a unit column shows something unexpected, such as &deg;F, no default limit is applied.</p></details>
@@ -122,5 +122,23 @@ footer { margin-top:4rem; border-top:1px solid var(--line); padding:1.5rem 0 3re
 
 </main>
 <footer><div class="wrap">&copy; 2026 Caris Antony K E &middot; MIT licence &middot; <a href="https://github.com/uragor000-droid/listing-checker">Source</a> &middot; <a href="/app/">Open the checker</a></div></footer>
+<script>
+// Start fetching the app's engine when someone points at, focuses or taps "Open the checker", not before.
+// Skipped on data saver and 2G.
+let preloading = false;
+function preload() {
+  const link = navigator.connection;
+  if (preloading || (link && (link.saveData || /2g/.test(link.effectiveType)))) return;
+  preloading = true;
+  const runtime = "vendor/s1.13.0-p314.0.3-r1/";
+  fetch(runtime + "prefetch.json")
+    .then((r) => r.json())
+    .then((files) => files.forEach((f) =>
+      fetch(runtime + f, { priority: "low" }).then((r) => r.blob()).catch(() => {})))
+    .catch(() => {});
+}
+document.querySelectorAll('a[href="/app/"]').forEach((a) =>
+  ["pointerenter", "pointerdown", "focus"].forEach((type) => a.addEventListener(type, preload, { passive: true })));
+</script>
 </body>
 </html>

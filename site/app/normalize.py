@@ -16,6 +16,9 @@ ROLES = ["subject", "site", "visit", "visit_number", "date", "other_date", "meas
 SINGLE_ROLES = ["subject", "site", "visit", "visit_number", "date", "test", "value", "unit"]
 VISIT_DATE = "visit_date"
 MISSING_TOKENS = ["", "na", "n/a", "nan", "null"]
+# "auto" reads only unambiguous dates; a slash order is used only when the user picks it
+DATE_FORMATS = {"auto": None, "DD/MM/YYYY": "%d/%m/%Y", "MM/DD/YYYY": "%m/%d/%Y", "YYYY/MM/DD": "%Y/%m/%d"}
+SLASH_DATE = r"\d{1,4}/\d{1,2}/\d{1,4}"
 LONG_COLUMNS = ["line", "record", "subject", "site", "visit", "visit_order", "date", "test", "value", "unit", "kind"]
 
 # column names (lower case, letters and digits only), best match first
@@ -87,14 +90,26 @@ def numbers(series):
     return pd.to_numeric(series, errors="coerce")
 
 
-def dates(series):
-    """ISO dates (2025-06-17, with optional time) or 17-Jun-2025. Day/month orders that can be confused are not guessed."""
+def dates(series, date_format="auto"):
+    """ISO dates (2025-06-17, with optional time), 17-Jun-2025, and the slash order the user chose, if any.
+    Day/month orders that can be confused are never guessed."""
     s = series.astype(str).str.strip()
-    out = pd.to_datetime(s, format="ISO8601", errors="coerce", utc=True)
-    left = out.isna() & (s != "")
-    if left.any():
-        out = out.fillna(pd.to_datetime(s[left], format="%d-%b-%Y", errors="coerce", utc=True))
+    # pandas' ISO parser also accepts 2025/06/17, so slashes are kept away from it: they count only when chosen
+    out = pd.to_datetime(s.mask(s.str.contains("/", regex=False), ""), format="ISO8601", errors="coerce", utc=True)
+    for fmt in ("%d-%b-%Y", DATE_FORMATS[date_format]):
+        left = out.isna() & (s != "")
+        if fmt and left.any():
+            out = out.fillna(pd.to_datetime(s[left], format=fmt, errors="coerce", utc=True))
     return out.dt.tz_localize(None)
+
+
+def slash_dates(series):
+    """True where a cell looks like 03/04/2025 (or 2025/04/03)."""
+    return series.astype(str).str.strip().str.fullmatch(SLASH_DATE).fillna(False).astype(bool)
+
+
+def _date_like(series):
+    return dates(series).where(~slash_dates(series), pd.Timestamp(0))  # for guessing roles only, never for checks
 
 
 def _mostly(series, parse):
@@ -133,7 +148,7 @@ def guess_mapping(df, fmt):
         if c in mapping:
             continue
         k = key(c)
-        if ("date" in k or k.endswith("dtc")) and _mostly(df[c], dates):
+        if ("date" in k or k.endswith("dtc")) and _mostly(df[c], _date_like):
             mapping[c] = "other_date"
         elif fmt == "wide" and _mostly(df[c], numbers) and not k.endswith("id"):
             mapping[c] = "measurement"

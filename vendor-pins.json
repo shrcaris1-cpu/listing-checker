@@ -1,0 +1,10 @@
+{
+ "https://registry.npmjs.org/@stlite/browser/-/browser-1.13.0.tgz": "fc6475f067b93aa0f1da1b6c48a5d3fe230de7bbc1e0963b179b83cb084bc92b",
+ "https://cdn.jsdelivr.net/pyodide/v314.0.3/pyc/pyodide.mjs": "5cfc46f5dcbaf2a16f26e2363f441873eb424762609cc03db00d6a2ace4d00e5",
+ "https://cdn.jsdelivr.net/pyodide/v314.0.3/pyc/pyodide.asm.mjs": "1a9775427ef6e8abaa7db88ece0515422d1886915ae5c9093776410c865dfd8d",
+ "https://cdn.jsdelivr.net/pyodide/v314.0.3/pyc/pyodide.asm.wasm": "e7f8fac36f8bf11085309cbc5c829b3ec3057c18bf1d73b05a6741612d63cdbf",
+ "https://cdn.jsdelivr.net/pyodide/v314.0.3/pyc/python_stdlib.zip": "dbac112ec7f15e467dedc89367e4ec3ca4e8a8c443f1b8efc0695a08f95038f7",
+ "https://cdn.jsdelivr.net/pyodide/v314.0.3/pyc/pyodide-lock.json": "7ce6cb587f5d96a93448e84e6c481c3c5ba0c0b1663f67abc37df60ea2d59998",
+ "https://files.pythonhosted.org/packages/04/96/92447566d16df59b2a776c0fb82dbc4d9e07cd95062562af01e408583fc4/itsdangerous-2.2.0-py3-none-any.whl": "c6242fc49e35958c8b15141343aa660db5fc54d4f13a1db01a3f5891b98700ef",
+ "https://files.pythonhosted.org/packages/f5/0e/090c52b122d8ec5fa37942c1410fea9cf04ce98bca0c84dde7f0aa11594d/python_multipart-0.0.34-py3-none-any.whl": "ebacd224bd686eee2f9aa1066a657affe07435a185834e05e5235e2e59173e91"
+}
