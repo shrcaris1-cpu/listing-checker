@@ -70,16 +70,20 @@ This project avoids that:
   and run Python code locally.
 - **stlite** is Streamlit rebuilt on top of Pyodide. `site/app/index.html` calls `mount({...})` and gives it our files;
   Streamlit then runs inside the visitor's browser, in a background thread (a Web Worker). Same `app.py`, no server.
-Consequences: starting is slow (it downloads and boots Python; 40-55 s measured on a modest laptop); your file is read by code running on *your*
+Consequences: starting is slow (it downloads and boots Python; about 40 s the first time and 19 s later on a modest laptop); your file is read by code running on *your*
 machine, so it is never uploaded; and some things differ from a normal server (for example `sys.platform == "emscripten"`
 is how `app.py` knows it is running in the browser and shows the matching banner).
 Pin the stlite version (`@1.13.0`) so a new release cannot silently change behaviour.
 
-## 9. Static hosting
-A **static site** is just files (HTML, CSS, images, Python source). Cloudflare Pages serves a folder of them from servers around the world:
-no code of ours runs there, which is cheap, fast and has very little to attack. The folder is `site/`.
-Because there is no build step, `site/app/` must already contain the app files, so `build_site.py` copies them from the
-originals. One codebase, one command, and `tests/test_site.py` fails if a copy is out of date.
+## 9. Static hosting and deploying by `git push`
+A **static site** is just files (HTML, CSS, images, Python source). Cloudflare Workers static assets serves the folder
+`site/` from servers around the world: no code of ours runs there, which is cheap, fast and has very little to attack.
+
+Deploying is `git push`. Cloudflare fetches the repository, runs `build.sh` (install, **tests**, fetch the runtime,
+build `site/`) and publishes only if every step succeeded. `wrangler.jsonc` says what to publish. A failing test therefore
+blocks a release without anyone having to remember to run it.
+
+`site/app/` holds committed copies of the app files, made by `build_site.py`; `tests/test_site.py` fails if one is stale.
 
 ## 10. Why there is a landing page for SEO
 `/app/` is a blank loading screen until JavaScript and Python have started. A search engine sees almost nothing there.
@@ -137,3 +141,14 @@ saved as JSON in a study profile.
   from files is escaped before it is shown (`normalize.esc`) or written to a spreadsheet (`normalize.safe_csv`).
 - `checks.CHECKS` is a table from rule type to (breakdown, function). Unticked breakdowns are simply never looked up,
   and adding a rule type means one function and one line.
+
+## 15. Making a slow start faster
+- **Measure first, in two cases.** A first visit is mostly downloading; a repeat visit downloads nothing, so what is
+  left is the computer's own work. A fix for one can do nothing for the other (see `docs/performance.md`).
+- **Precompiled Python.** Python turns `.py` source into `.pyc` before running it. In the browser that happened again on
+  every visit; shipping `.pyc` files removed it.
+- **Cache forever, safely.** If a version number is part of the address, a file at that address never changes and the
+  browser may keep it for a year.
+- **Checksums.** The runtime is not stored in git. `vendor.py` downloads it at build time and compares the SHA-256 of
+  every file with `vendor-manifest.json`; one different byte stops the build. A checksum is a fingerprint of a file.
+- **Self-hosting** means visitors' browsers talk to one server instead of several, which also makes the privacy claim simpler.

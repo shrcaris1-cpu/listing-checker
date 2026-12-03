@@ -2,6 +2,36 @@
 
 Claim under test: **an uploaded CSV never leaves the user's device.**
 
+## Current result (2026-12-03): https://listing-checker.shrcaris1.workers.dev/
+
+The app now serves its own Python runtime and packages. **It asks no third-party server for anything.**
+
+Method: a fresh browser profile in headless Chromium 158, with a Playwright listener on the whole browser context
+(it also sees the Python worker). Landing page, hover and click "Open the checker", all nine breakdowns, the three demos,
+the chart, then upload a wide CSV, load a profile, download the profile and the findings, and upload a long CSV. Each
+uploaded file carried its own marker text. A test POST containing a marker (intercepted, never sent) was the positive control.
+
+| Check | Result |
+|---|---|
+| Requests by host, whole session | listing-checker.shrcaris1.workers.dev 160, stlite.invalid 14, in-browser 1 |
+| Requests to any third-party server | **0** |
+| Requests that were not a plain GET, or had a body | **0** |
+| Requests with a marker in the URL, headers or body (excluding the control) | **0** |
+| Positive control | caught |
+| Attempts after the first upload | 6, all to `stlite.invalid`, all failed with `ERR_NAME_NOT_RESOLVED`, no response |
+
+`stlite.invalid` is a name that can never resolve; the download buttons ask for their in-memory files there.
+
+What this does not show: anything about browser extensions or a later version of the app. Cloudflare, which hosts the
+site, sees visitors' IP addresses and which files they fetch, as any web host does.
+
+---
+
+# History: earlier tests
+
+The sections below describe **earlier versions**, which loaded code from jsDelivr and PyPI and lived at
+`listing-checker.pages.dev`. That is no longer how the site works.
+
 ## Method
 - Page tested: `/app/` (the stlite app), served as static files from `site/` on `http://localhost:8600` (2026-12-02).
   The same files will be re-tested on the live URL after deployment (see the end of this file).
