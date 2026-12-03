@@ -1,4 +1,5 @@
 import io
+import json
 import re
 import zipfile
 from pathlib import Path
@@ -75,3 +76,9 @@ def test_a_build_that_differs_from_the_manifest_is_refused(built):
     vendor.check_built({"a": "1", "b": "2"}, {"a": "1", "b": "2"})
     with pytest.raises(SystemExit):
         vendor.check_built(built, {"a": "1", "b": "2"})
+
+
+def test_the_worker_serves_the_site_folder_and_its_404_page():
+    config = json.loads((ROOT / "wrangler.jsonc").read_text())
+    assert config["name"] == "listing-checker" and config["workers_dev"] and not config["preview_urls"]
+    assert config["assets"] == {"directory": "site", "not_found_handling": "404-page"}
