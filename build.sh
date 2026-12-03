@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cloudflare Pages build command: bash build.sh      Build output directory: site
+# Cloudflare Workers Builds: build command `bash build.sh`, then deploy command `npx wrangler@4.170.0 deploy`
 # Any failing step stops the build, and Cloudflare then deploys nothing.
 set -euo pipefail
 cd "$(dirname "$0")"

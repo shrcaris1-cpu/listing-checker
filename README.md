@@ -2,7 +2,7 @@
 
 Profile and check any clinical-style CSV, **wide** (one column per measurement) or **long** (one row per test).
 
-**Live (runs in your browser): https://listing-checker.pages.dev/**
+**Live (runs in your browser): https://listing-checker.shrcaris1.workers.dev/**
 
 ## Privacy
 
@@ -73,10 +73,10 @@ python make_data.py      # wide + long vitals (same 15 planted errors), a non-cl
 python -m pytest -q
 ```
 
-## Website (static, hosted on Cloudflare Pages)
+## Website (static, hosted on Cloudflare Workers static assets)
 
 `site/` is the whole website: `index.html` (landing page), `app/` (the stlite app), `vendor/` (the browser runtime) and the SEO files.
-`site/vendor/` is not in git. `python vendor.py` downloads it, checks every file against `vendor-pins.json` and leaves out
+`site/vendor/` is not in git. `python vendor.py` downloads it, checks every file against `vendor-manifest.json` and leaves out
 stlite's unused chart and map libraries (`UNUSED` in that file). Run it once before previewing locally.
 `site/app/` holds copies of the Python files, demo CSVs and example profiles (the list is in `build_site.py`), made by a script, never by hand:
 
@@ -85,11 +85,17 @@ python build_site.py     # run after changing any of those files; a test fails i
 python3 -m http.server 8600 --directory site    # preview at http://localhost:8600
 ```
 
-Deploy (Cloudflare Pages Direct Upload; the project is not linked to GitHub):
+### Deploying
+
+Push to `main`. Cloudflare Workers Builds then runs `bash build.sh` (install, tests, fetch and verify the runtime, build
+`site/`) and, only if that succeeds, `npx wrangler@4.170.0 deploy` using `wrangler.jsonc`. The build uses Python 3.13.3
+(`PYTHON_VERSION`) with `SKIP_DEPENDENCY_INSTALL=1`.
+
+Fallback, only if Cloudflare's build is unavailable (deploys what is on your computer; the next push replaces it):
 
 ```bash
 npx wrangler@4.170.0 login    # once; approve in the browser
-./deploy.sh                   # fetches site/vendor, rebuilds site/app, runs the tests, uploads site/
+./deploy.sh                   # fetches site/vendor, rebuilds site/app, runs the tests, deploys the Worker
 ```
 
 ## Screenshot

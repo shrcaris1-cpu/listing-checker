@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://listing-checker.pages.dev/sitemap.xml
+Sitemap: https://listing-checker.shrcaris1.workers.dev/sitemap.xml

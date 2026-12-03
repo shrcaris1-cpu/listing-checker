@@ -82,3 +82,19 @@ def test_the_worker_serves_the_site_folder_and_its_404_page():
     config = json.loads((ROOT / "wrangler.jsonc").read_text())
     assert config["name"] == "listing-checker" and config["workers_dev"] and not config["preview_urls"]
     assert config["assets"] == {"directory": "site", "not_found_handling": "404-page"}
+
+
+def test_the_site_points_search_engines_at_its_own_address():
+    home = "https://listing-checker.shrcaris1.workers.dev/"
+    page = (ROOT / "site/index.html").read_text()
+    assert f'<link rel="canonical" href="{home}">' in page
+    assert f"<loc>{home}</loc>" in (ROOT / "site/sitemap.xml").read_text()
+    assert f"Sitemap: {home}sitemap.xml" in (ROOT / "site/robots.txt").read_text()
+    for file in (ROOT / "site").rglob("*"):
+        if file.suffix in (".html", ".xml", ".txt") and "vendor" not in file.parts:
+            assert "pages.dev" not in file.read_text(), file
+
+
+def test_the_fallback_script_cannot_overwrite_the_redirect_project():
+    commands = [l for l in (ROOT / "deploy.sh").read_text().splitlines() if not l.startswith("#")]
+    assert not any("pages" in l for l in commands) and any(l.endswith("wrangler@4.170.0 deploy") for l in commands)

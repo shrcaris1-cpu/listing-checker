@@ -1,7 +1,7 @@
 """Time the browser app from a cold and a warm cache, with a real on-disk Chrome profile.
 
     .venv/bin/pip install playwright          # dev tool only, not needed to run the app
-    .venv/bin/python tools/measure.py https://listing-checker.pages.dev/ [--via-landing] [--json out.json]
+    .venv/bin/python tools/measure.py https://listing-checker.shrcaris1.workers.dev/ [--via-landing] [--json out.json]
 
 first  = empty profile.  repeat = same profile, browser restarted.
 --via-landing opens the landing page first, waits 30 s (reading time), then clicks "Open the checker".
